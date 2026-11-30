@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Passport Photo Pipeline</title>
+  <title>Passport Photo Pipeline & A4 Print Station</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -16,7 +16,10 @@
       --blue-accent: #1868b7;
       --cyan-accent: #00bcd4;
       --success: #10b981;
+      --success-hover: #059669;
       --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --warning: #f59e0b;
     }
 
     * {
@@ -33,12 +36,12 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 2.5rem 1rem;
+      padding: 2rem 1rem;
     }
 
-    .container {
+    .app-wrapper {
       width: 100%;
-      max-width: 680px;
+      max-width: 1240px;
       display: flex;
       flex-direction: column;
       gap: 1.5rem;
@@ -49,7 +52,7 @@
     }
 
     h1 {
-      font-size: 1.85rem;
+      font-size: 2rem;
       font-weight: 700;
       letter-spacing: -0.025em;
       margin-bottom: 0.35rem;
@@ -60,22 +63,61 @@
       font-size: 0.95rem;
     }
 
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .card {
       background: var(--card-bg);
       border: 1px solid var(--card-border);
       border-radius: 12px;
-      padding: 1.75rem;
+      padding: 1.6rem;
       display: flex;
       flex-direction: column;
-      gap: 1.5rem;
+      gap: 1.25rem;
       box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+    }
+
+    .card-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.2);
+      color: var(--cyan-accent);
+      border: 1px solid rgba(0, 188, 212, 0.3);
     }
 
     /* Drop Zone */
     .dropzone {
       border: 2px dashed var(--card-border);
       border-radius: 10px;
-      padding: 2rem 1.5rem;
+      padding: 1.75rem 1.25rem;
       text-align: center;
       cursor: pointer;
       transition: all 0.2s ease;
@@ -105,13 +147,13 @@
     }
 
     .upload-title {
-      font-size: 1rem;
+      font-size: 0.98rem;
       font-weight: 600;
       margin-bottom: 0.25rem;
     }
 
     .upload-hint {
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       color: var(--text-muted);
     }
 
@@ -121,7 +163,7 @@
       align-items: center;
       text-align: center;
       color: var(--text-muted);
-      font-size: 0.85rem;
+      font-size: 0.8rem;
       font-weight: 700;
       letter-spacing: 0.08em;
       margin: -0.25rem 0;
@@ -147,9 +189,9 @@
       background: rgba(15, 23, 42, 0.6);
       border: 1px solid var(--card-border);
       border-radius: 8px;
-      padding: 0.75rem 1rem;
+      padding: 0.7rem 0.9rem;
       color: var(--text);
-      font-size: 0.92rem;
+      font-size: 0.88rem;
       outline: none;
       transition: border-color 0.2s, box-shadow 0.2s;
     }
@@ -168,7 +210,8 @@
       border: 1px solid var(--card-border);
       color: var(--text);
       border-radius: 8px;
-      padding: 0 1.25rem;
+      padding: 0 1.15rem;
+      font-size: 0.88rem;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.2s;
@@ -184,16 +227,16 @@
     .file-preview {
       display: none;
       align-items: center;
-      gap: 1rem;
+      gap: 0.85rem;
       background: rgba(15, 23, 42, 0.6);
-      padding: 0.75rem 1rem;
+      padding: 0.7rem 0.9rem;
       border-radius: 8px;
       border: 1px solid var(--card-border);
     }
 
     .file-preview img {
-      width: 48px;
-      height: 48px;
+      width: 44px;
+      height: 44px;
       object-fit: cover;
       border-radius: 6px;
       border: 1px solid var(--card-border);
@@ -205,7 +248,7 @@
     }
 
     .file-name {
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-weight: 500;
       white-space: nowrap;
       overflow: hidden;
@@ -213,7 +256,7 @@
     }
 
     .file-size {
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: var(--text-muted);
     }
 
@@ -231,27 +274,27 @@
       color: var(--danger);
     }
 
-    /* Background Toggle */
+    /* Section titles & Options */
     .section-title {
-      font-size: 0.9rem;
+      font-size: 0.82rem;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--text-muted);
-      margin-bottom: 0.6rem;
+      margin-bottom: 0.5rem;
     }
 
     .toggle-group {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 0.75rem;
+      gap: 0.65rem;
     }
 
     .toggle-opt {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
-      padding: 0.75rem 1rem;
+      gap: 0.65rem;
+      padding: 0.65rem 0.85rem;
       border-radius: 8px;
       border: 1px solid var(--card-border);
       background: rgba(15, 23, 42, 0.4);
@@ -270,8 +313,8 @@
     }
 
     .color-swatch {
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       border-radius: 50%;
       border: 2px solid rgba(255, 255, 255, 0.2);
     }
@@ -285,30 +328,36 @@
     }
 
     .toggle-label {
-      font-size: 0.95rem;
-      font-weight: 500;
+      font-size: 0.9rem;
+      font-weight: 600;
     }
 
     .toggle-opt .toggle-hint {
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       color: var(--text-muted);
       margin-top: 2px;
     }
 
     .mode-badge {
-      font-size: 1.25rem;
+      font-size: 1.2rem;
       line-height: 1;
     }
 
-    /* Process Button */
+    /* Action Buttons */
+    .btn-row {
+      display: flex;
+      gap: 0.65rem;
+    }
+
     .btn-process {
+      flex: 1;
       background: var(--primary);
       color: #ffffff;
-      font-size: 1rem;
+      font-size: 0.95rem;
       font-weight: 600;
       border: none;
       border-radius: 8px;
-      padding: 0.85rem 1.5rem;
+      padding: 0.8rem 1.25rem;
       cursor: pointer;
       transition: background 0.2s ease;
       display: flex;
@@ -322,7 +371,34 @@
     }
 
     .btn-process:disabled {
-      opacity: 0.5;
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-quick-add {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--success);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      font-size: 0.88rem;
+      font-weight: 600;
+      border-radius: 8px;
+      padding: 0.8rem 1rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      white-space: nowrap;
+    }
+
+    .btn-quick-add:hover:not(:disabled) {
+      background: var(--success);
+      color: #ffffff;
+    }
+
+    .btn-quick-add:disabled {
+      opacity: 0.4;
       cursor: not-allowed;
     }
 
@@ -332,13 +408,13 @@
       flex-direction: column;
       align-items: center;
       gap: 1rem;
-      padding: 2rem 1rem;
+      padding: 1.75rem 1rem;
       text-align: center;
     }
 
     .spinner {
-      width: 44px;
-      height: 44px;
+      width: 40px;
+      height: 40px;
       border: 3.5px solid rgba(255, 255, 255, 0.15);
       border-top-color: var(--primary);
       border-radius: 50%;
@@ -350,12 +426,12 @@
     }
 
     .loading-msg {
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       font-weight: 500;
     }
 
     .loading-subtext {
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: var(--text-muted);
     }
 
@@ -363,14 +439,14 @@
       width: 100%;
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
+      gap: 0.4rem;
     }
 
     .progress-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.88rem;
+      font-size: 0.84rem;
       color: var(--text);
     }
 
@@ -382,7 +458,7 @@
 
     .progress-track {
       width: 100%;
-      height: 10px;
+      height: 9px;
       background: rgba(15, 23, 42, 0.8);
       border: 1px solid var(--card-border);
       border-radius: 999px;
@@ -401,15 +477,14 @@
     .result-state {
       display: none;
       flex-direction: column;
-      gap: 1.25rem;
+      gap: 1rem;
     }
 
     .result-preview-wrap {
       background: rgba(15, 23, 42, 0.8);
       border: 1px solid var(--card-border);
       border-radius: 8px;
-      padding: 1.25rem 0.75rem;
-      max-height: 460px;
+      padding: 1rem 0.5rem;
       display: flex;
       justify-content: center;
       align-items: center;
@@ -420,48 +495,176 @@
       width: auto;
       height: auto;
       max-width: 100%;
-      max-height: 380px;
+      max-height: 280px;
       aspect-ratio: 413 / 531;
       object-fit: contain;
       border-radius: 4px;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
     }
 
-    .actions {
+    /* Staging Box */
+    .staging-box {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .staging-header {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--cyan-accent);
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .counter-grid {
       display: grid;
-      grid-template-columns: 1fr auto;
+      grid-template-columns: 1fr 1fr;
       gap: 0.75rem;
     }
 
-    .btn-download {
-      background: var(--success);
-      color: #ffffff;
-      text-decoration: none;
-      font-size: 0.95rem;
+    .counter-card {
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      padding: 0.65rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .counter-label {
+      font-size: 0.8rem;
       font-weight: 600;
-      border-radius: 8px;
-      padding: 0.8rem 1.25rem;
+      color: var(--text);
+    }
+
+    .counter-hint {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .stepper-btn {
+      width: 32px;
+      height: 32px;
+      background: rgba(59, 130, 246, 0.15);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      font-size: 1.1rem;
+      font-weight: 700;
+      border-radius: 6px;
+      cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 0.5rem;
-      transition: opacity 0.2s;
+      transition: all 0.2s;
+    }
+
+    .stepper-btn:hover {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .stepper-input {
+      flex: 1;
+      height: 32px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+    }
+
+    .label-input {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      padding: 0.6rem 0.8rem;
+      color: var(--text);
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    .label-input:focus {
+      border-color: var(--cyan-accent);
+    }
+
+    .btn-stage {
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 0.92rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      padding: 0.75rem;
+      cursor: pointer;
+      transition: background 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+
+    .btn-stage:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+    }
+
+    .btn-download {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--success);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      text-decoration: none;
+      font-size: 0.86rem;
+      font-weight: 600;
+      border-radius: 8px;
+      padding: 0.65rem 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      transition: all 0.2s;
     }
 
     .btn-download:hover {
-      opacity: 0.9;
+      background: var(--success);
+      color: #ffffff;
     }
 
     .btn-reset {
       background: transparent;
       color: var(--text-muted);
       border: 1px solid var(--card-border);
-      font-size: 0.95rem;
+      font-size: 0.86rem;
       font-weight: 500;
       border-radius: 8px;
-      padding: 0.8rem 1.25rem;
+      padding: 0.65rem 0.85rem;
       cursor: pointer;
       transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
     }
 
     .btn-reset:hover {
@@ -469,135 +672,555 @@
       color: var(--text);
     }
 
+    /* Alerts */
     .error-msg {
       display: none;
       background: rgba(239, 68, 68, 0.15);
       color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.3);
+      border: 1px solid rgba(239, 68, 68, 0.35);
       padding: 0.75rem 1rem;
       border-radius: 8px;
-      font-size: 0.88rem;
+      font-size: 0.85rem;
+      line-height: 1.4;
+    }
+
+    .success-msg {
+      display: none;
+      background: rgba(16, 185, 129, 0.15);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 0.65rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.84rem;
+    }
+
+    /* ── Right Panel: A4 Sheet Manager ── */
+    .sheet-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 1.6rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+      position: sticky;
+      top: 1.5rem;
+    }
+
+    .capacity-meter {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .capacity-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .capacity-track {
+      width: 100%;
+      height: 10px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--card-border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .capacity-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #10b981, #00bcd4);
+      border-radius: 999px;
+      transition: width 0.3s ease, background 0.3s ease;
+    }
+
+    .capacity-bar.warning {
+      background: linear-gradient(90deg, #f59e0b, #ef4444);
+    }
+
+    .capacity-bar.full {
+      background: #ef4444;
+    }
+
+    .capacity-detail {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    /* Sheet Live Preview */
+    .sheet-preview-container {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      min-height: 240px;
+      max-height: 380px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .sheet-preview-empty {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      text-align: center;
+      padding: 2rem 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .sheet-preview-empty .empty-icon {
+      font-size: 2.2rem;
+      opacity: 0.6;
+    }
+
+    .sheet-preview-img {
+      display: none;
+      max-width: 100%;
+      max-height: 360px;
+      aspect-ratio: 2480 / 3508;
+      object-fit: contain;
+      border: 1px solid #475569;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    .sheet-preview-img:hover {
+      transform: scale(1.02);
+    }
+
+    /* Staged Queue */
+    .staged-queue-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-height: 220px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .staged-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 0.55rem 0.75rem;
+    }
+
+    .staged-item img {
+      width: 36px;
+      height: 46px;
+      object-fit: cover;
+      border-radius: 4px;
+      border: 1px solid var(--card-border);
+    }
+
+    .staged-item-info {
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .staged-item-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .staged-item-copies {
+      font-size: 0.75rem;
+      color: var(--cyan-accent);
+      margin-top: 1px;
+    }
+
+    .btn-item-remove {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1.1rem;
+      padding: 0.3rem;
+      border-radius: 4px;
+      transition: color 0.2s;
+    }
+
+    .btn-item-remove:hover {
+      color: var(--danger);
+    }
+
+    /* Print & Export Actions */
+    .print-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .btn-one-click-print {
+      background: var(--success);
+      color: #ffffff;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      padding: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+    }
+
+    .btn-one-click-print:hover:not(:disabled) {
+      background: var(--success-hover);
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.6);
+    }
+
+    .btn-one-click-print:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .sheet-btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 0.8fr;
+      gap: 0.5rem;
+    }
+
+    .btn-sheet-sub {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border-radius: 6px;
+      padding: 0.6rem 0.5rem;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.3rem;
+      transition: all 0.2s;
+    }
+
+    .btn-sheet-sub:hover:not(.disabled) {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-sheet-sub.disabled {
+      opacity: 0.4;
+      pointer-events: none;
+      cursor: not-allowed;
+    }
+
+    .btn-clear-sheet {
+      color: var(--danger);
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+
+    .btn-clear-sheet:hover:not(.disabled) {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+    }
+
+    /* Dad-proof tip banner */
+    .dad-tip-box {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px dashed #475569;
+      border-radius: 8px;
+      padding: 0.65rem 0.85rem;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .dad-tip-box strong {
+      color: var(--cyan-accent);
     }
   </style>
 </head>
 <body>
-  <div class="container">
+  <div class="app-wrapper">
     <header>
-      <h1>Passport Photo Generator</h1>
-      <p class="subtitle">ICAO 9303 Compliant • Studio Background • 300 DPI (35×45mm)</p>
+      <h1>Passport Photo Generator & Print Station</h1>
+      <p class="subtitle">ICAO 9303 Compliant • Qwen AI Studio & Quick Crop • 300 DPI A4 Multi-Customer Tiling</p>
     </header>
 
-    <div class="card">
-      <!-- Error Message -->
-      <div id="errorBox" class="error-msg"></div>
-
-      <!-- Upload Form Controls -->
-      <div id="formSection" style="display: flex; flex-direction: column; gap: 1.25rem;">
-        <!-- Dropzone -->
-        <div id="dropzone" class="dropzone">
-          <input type="file" id="fileInput" accept="image/*">
-          <div class="upload-icon">📷</div>
-          <div class="upload-title">Drag & drop your portrait here</div>
-          <div class="upload-hint">or click to browse from your device (JPG, PNG)</div>
-        </div>
-
-        <!-- OR Divider -->
-        <div id="pasteDivider" class="paste-divider">
-          <span>OR</span>
-        </div>
-
-        <!-- Paste image or image URL Input -->
-        <div id="pasteWrap" class="paste-box-wrap">
-          <input type="text" id="pasteInput" class="paste-input" placeholder="Paste image (Ctrl+V) or image URL">
-          <button type="button" id="pasteLoadBtn" class="btn-paste-load">Load</button>
-        </div>
-
-        <!-- Selected File Preview -->
-        <div id="filePreview" class="file-preview">
-          <img id="thumbImg" src="" alt="Thumbnail">
-          <div class="file-info">
-            <div id="fileName" class="file-name">filename.jpg</div>
-            <div id="fileSize" class="file-size">1.2 MB</div>
+    <div class="main-grid">
+      <!-- ── Left Column: Portrait Studio ── -->
+      <div class="card">
+        <div class="card-header-row">
+          <div class="card-title">
+            <span>📷</span> Portrait Processor
           </div>
-          <button type="button" id="removeFileBtn" class="remove-file" title="Remove file">&times;</button>
+          <span class="badge" id="engineBadge">Qwen AI Studio ($0.03)</span>
         </div>
 
-        <!-- Background Color Toggle -->
-        <div>
-          <div class="section-title">Background Color</div>
-          <div class="toggle-group">
-            <div class="toggle-opt bg-opt selected" data-value="blue">
-              <span class="color-swatch swatch-blue"></span>
-              <span class="toggle-label">Studio Blue</span>
-            </div>
-            <div class="toggle-opt bg-opt" data-value="white">
-              <span class="color-swatch swatch-white"></span>
-              <span class="toggle-label">Pure White</span>
-            </div>
+        <!-- Global Error Notification -->
+        <div id="errorBox" class="error-msg"></div>
+        <div id="successBox" class="success-msg"></div>
+
+        <!-- Upload Form Controls -->
+        <div id="formSection" style="display: flex; flex-direction: column; gap: 1.15rem;">
+          <!-- Dropzone -->
+          <div id="dropzone" class="dropzone">
+            <input type="file" id="fileInput" accept="image/*">
+            <div class="upload-icon">📷</div>
+            <div class="upload-title">Drag & drop customer portrait here</div>
+            <div class="upload-hint">or click to browse from your device (JPG, PNG)</div>
           </div>
-        </div>
 
-        <!-- Processing Engine Toggle -->
-        <div>
-          <div class="section-title">Processing Engine</div>
-          <div class="toggle-group" style="grid-template-columns: 1fr 1fr 1fr;">
-            <div class="toggle-opt mode-opt selected" data-mode="studio">
-              <span class="mode-badge">✨</span>
-              <div>
-                <div class="toggle-label">Qwen AI Studio</div>
-                <div class="toggle-hint">Qwen-Image-Edit (open weights)</div>
-              </div>
+          <!-- OR Divider -->
+          <div id="pasteDivider" class="paste-divider">
+            <span>OR CLIPBOARD / URL</span>
+          </div>
+
+          <!-- Paste image or image URL Input -->
+          <div id="pasteWrap" class="paste-box-wrap">
+            <input type="text" id="pasteInput" class="paste-input" placeholder="Paste image (Ctrl+V) or paste image URL">
+            <button type="button" id="pasteLoadBtn" class="btn-paste-load">Load</button>
+          </div>
+
+          <!-- Selected File Preview -->
+          <div id="filePreview" class="file-preview">
+            <img id="thumbImg" src="" alt="Thumbnail">
+            <div class="file-info">
+              <div id="fileName" class="file-name">filename.jpg</div>
+              <div id="fileSize" class="file-size">1.2 MB</div>
             </div>
-            <div class="toggle-opt mode-opt" data-mode="comfyui">
-              <span class="mode-badge">🔌</span>
-              <div>
-                <div class="toggle-label">ComfyUI</div>
-                <div class="toggle-hint">BiRefNet + InstantID + Relight</div>
+            <button type="button" id="removeFileBtn" class="remove-file" title="Remove file">&times;</button>
+          </div>
+
+          <!-- Background Color Toggle -->
+          <div>
+            <div class="section-title">Background Color</div>
+            <div class="toggle-group">
+              <div class="toggle-opt bg-opt selected" data-value="blue">
+                <span class="color-swatch swatch-blue"></span>
+                <span class="toggle-label">Studio Blue</span>
               </div>
-            </div>
-            <div class="toggle-opt mode-opt" data-mode="classic">
-              <span class="mode-badge">⚙️</span>
-              <div>
-                <div class="toggle-label">Classic CV</div>
-                <div class="toggle-hint">Local fallback stack</div>
+              <div class="toggle-opt bg-opt" data-value="white">
+                <span class="color-swatch swatch-white"></span>
+                <span class="toggle-label">Pure White</span>
               </div>
             </div>
           </div>
+
+          <!-- Processing Engine Toggle (4 Modes) -->
+          <div>
+            <div class="section-title">Processing Engine</div>
+            <div class="toggle-group" style="grid-template-columns: 1fr 1fr;">
+              <!-- Option 1: Qwen AI Studio -->
+              <div class="toggle-opt mode-opt selected" data-mode="studio">
+                <span class="mode-badge">✨</span>
+                <div>
+                  <div class="toggle-label">Qwen AI Studio</div>
+                  <div class="toggle-hint">Open weights ($0.03 cloud)</div>
+                </div>
+              </div>
+              <!-- Option 2: Quick Crop Only (No AI) -->
+              <div class="toggle-opt mode-opt" data-mode="crop_only">
+                <span class="mode-badge">⚡</span>
+                <div>
+                  <div class="toggle-label">Quick Crop Only</div>
+                  <div class="toggle-hint">Instant ICAO crop ($0.00 local)</div>
+                </div>
+              </div>
+              <!-- Option 3: ComfyUI -->
+              <div class="toggle-opt mode-opt" data-mode="comfyui">
+                <span class="mode-badge">🔌</span>
+                <div>
+                  <div class="toggle-label">ComfyUI</div>
+                  <div class="toggle-hint">BiRefNet + Relight (Local GPU)</div>
+                </div>
+              </div>
+              <!-- Option 4: Classic CV -->
+              <div class="toggle-opt mode-opt" data-mode="classic">
+                <span class="mode-badge">⚙️</span>
+                <div>
+                  <div class="toggle-label">Classic CV</div>
+                  <div class="toggle-hint">Local fallback stack</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons Row -->
+          <div class="btn-row">
+            <button type="button" id="processBtn" class="btn-process" disabled>
+              Generate Passport Photo
+            </button>
+            <button type="button" id="quickAddDirectBtn" class="btn-quick-add" disabled title="Bypass AI and crop directly onto the A4 sheet">
+              ⚡ Quick Stage to A4
+            </button>
+          </div>
         </div>
 
-        <!-- Process Button -->
-        <button type="button" id="processBtn" class="btn-process" disabled>
-          Generate Passport Photo
-        </button>
+        <!-- Loading State -->
+        <div id="loadingSection" class="loading-state">
+          <div class="spinner"></div>
+          <div class="progress-wrap">
+            <div class="progress-header">
+              <span id="loadingMsg" class="loading-msg">Starting pipeline...</span>
+              <span id="progressPct" class="progress-pct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="progressFill" class="progress-fill"></div>
+            </div>
+            <div class="loading-subtext">Aligning, restoring face, equalising lighting & cropping to ICAO spec</div>
+          </div>
+        </div>
+
+        <!-- Result State -->
+        <div id="resultSection" class="result-state">
+          <div class="result-preview-wrap">
+            <img id="resultImage" src="" alt="Generated Passport Photo">
+          </div>
+
+          <!-- Staging Box: Add to A4 Sheet -->
+          <div class="staging-box">
+            <div class="staging-header">
+              <span>📋</span> Stage on A4 Sheet
+            </div>
+
+            <!-- Customer Label -->
+            <div>
+              <input type="text" id="personLabelInput" class="label-input" placeholder="Customer / Person Label (e.g. Person 1)">
+            </div>
+
+            <!-- Photo Type Counters -->
+            <div class="counter-grid">
+              <!-- Passport Count -->
+              <div class="counter-card">
+                <div>
+                  <div class="counter-label">Passport (35×45mm)</div>
+                  <div class="counter-hint">Official standard size</div>
+                </div>
+                <div class="stepper">
+                  <button type="button" class="stepper-btn" onclick="stepCount('passportCount', -1)">−</button>
+                  <input type="number" id="passportCount" class="stepper-input" value="4" min="0" max="30">
+                  <button type="button" class="stepper-btn" onclick="stepCount('passportCount', 1)">+</button>
+                </div>
+              </div>
+
+              <!-- Stamp Count -->
+              <div class="counter-card">
+                <div>
+                  <div class="counter-label">Stamp (20×25mm)</div>
+                  <div class="counter-hint">Application miniature</div>
+                </div>
+                <div class="stepper">
+                  <button type="button" class="stepper-btn" onclick="stepCount('stampCount', -1)">−</button>
+                  <input type="number" id="stampCount" class="stepper-input" value="0" min="0" max="90">
+                  <button type="button" class="stepper-btn" onclick="stepCount('stampCount', 1)">+</button>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" id="stageBtn" class="btn-stage">
+              ➕ Add Copies to A4 Print Sheet
+            </button>
+          </div>
+
+          <!-- Single Photo Action Buttons -->
+          <div class="actions">
+            <a id="downloadBtn" class="btn-download" href="#" download="passport.jpg">
+              ⬇ Download Single JPG
+            </a>
+            <button type="button" id="resetBtn" class="btn-reset">
+              📷 Process Next Person
+            </button>
+          </div>
+        </div>
       </div>
 
-      <!-- Loading State -->
-      <div id="loadingSection" class="loading-state">
-        <div class="spinner"></div>
-        <div class="progress-wrap">
-          <div class="progress-header">
-            <span id="loadingMsg" class="loading-msg">Starting pipeline...</span>
-            <span id="progressPct" class="progress-pct">0%</span>
+      <!-- ── Right Column: A4 Sheet Print Station ── -->
+      <div class="sheet-card">
+        <div class="card-header-row">
+          <div class="card-title">
+            <span>🖨️</span> A4 Print Sheet
           </div>
-          <div class="progress-track">
-            <div id="progressFill" class="progress-fill"></div>
-          </div>
-          <div class="loading-subtext">Aligning, restoring face, equalising lighting & cropping to ICAO spec</div>
+          <span class="badge" id="sheetSummaryBadge">0 Photos</span>
         </div>
-      </div>
 
-      <!-- Result State -->
-      <div id="resultSection" class="result-state">
-        <div class="result-preview-wrap">
-          <img id="resultImage" src="" alt="Generated Passport Photo">
+        <!-- Capacity Meter -->
+        <div class="capacity-meter">
+          <div class="capacity-header">
+            <span>Sheet Capacity</span>
+            <span id="capacityPctText">0% Used</span>
+          </div>
+          <div class="capacity-track">
+            <div id="capacityBar" class="capacity-bar"></div>
+          </div>
+          <div id="capacityDetailText" class="capacity-detail">
+            Empty sheet. Maximum space: up to 30 Passport or 90 Stamp copies.
+          </div>
         </div>
-        <div class="actions">
-          <a id="downloadBtn" class="btn-download" href="#" download="passport.jpg">
-            ⬇ Download Passport Photo
-          </a>
-          <button type="button" id="resetBtn" class="btn-reset">
-            Process Another
+
+        <!-- Live Sheet Preview -->
+        <div class="sheet-preview-container">
+          <div id="sheetEmptyState" class="sheet-preview-empty">
+            <div class="empty-icon">📄</div>
+            <div>A4 sheet is currently empty.</div>
+            <div style="font-size: 0.76rem; color: #64748b;">Process photos and stage copies to see the live 300 DPI layout.</div>
+          </div>
+          <img id="sheetPreviewImg" class="sheet-preview-img" src="" alt="A4 Sheet Preview" title="Click to view full preview">
+        </div>
+
+        <!-- Staged Batches Queue -->
+        <div class="section-title" style="margin-bottom: -0.25rem;">Staged Customers Queue</div>
+        <div id="stagedQueue" class="staged-queue-wrap">
+          <div style="color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 0.5rem;">
+            No customers staged yet.
+          </div>
+        </div>
+
+        <!-- Print & Export Action Buttons -->
+        <div class="print-actions">
+          <!-- Primary Dad-Proof Print Button -->
+          <button type="button" id="oneClickPrintBtn" class="btn-one-click-print" disabled>
+            🖨️ One-Click Print A4 Sheet
           </button>
+
+          <div class="sheet-btn-row">
+            <a id="downloadSheetJpgBtn" class="btn-sheet-sub disabled" href="/sheet/download/jpg" download="A4_passport_sheet.jpg">
+              ⬇ JPG
+            </a>
+            <a id="downloadSheetPdfBtn" class="btn-sheet-sub disabled" href="/sheet/download/pdf" download="A4_passport_sheet.pdf">
+              📄 PDF
+            </a>
+            <button type="button" id="clearSheetBtn" class="btn-sheet-sub btn-clear-sheet disabled">
+              🗑️ Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Dad-Proof Info Note -->
+        <div class="dad-tip-box">
+          💡 <strong>Dad-Proof Printing Locked In:</strong> Printer preferences are configured once in Windows (Photo Paper, High Quality, 100% scale). Clicking <em>"One-Click Print"</em> sends directly to the default printer without any confusing popup dialogs!
         </div>
       </div>
     </div>
@@ -618,6 +1241,8 @@
     const bgOpts = document.querySelectorAll('.bg-opt');
     const modeOpts = document.querySelectorAll('.mode-opt');
     const processBtn = document.getElementById('processBtn');
+    const quickAddDirectBtn = document.getElementById('quickAddDirectBtn');
+    const engineBadge = document.getElementById('engineBadge');
     const formSection = document.getElementById('formSection');
     const loadingSection = document.getElementById('loadingSection');
     const loadingMsg = document.getElementById('loadingMsg');
@@ -628,10 +1253,40 @@
     const downloadBtn = document.getElementById('downloadBtn');
     const resetBtn = document.getElementById('resetBtn');
     const errorBox = document.getElementById('errorBox');
+    const successBox = document.getElementById('successBox');
+
+    // Staging elements
+    const personLabelInput = document.getElementById('personLabelInput');
+    const passportCountInput = document.getElementById('passportCount');
+    const stampCountInput = document.getElementById('stampCount');
+    const stageBtn = document.getElementById('stageBtn');
+
+    // Sheet elements
+    const sheetSummaryBadge = document.getElementById('sheetSummaryBadge');
+    const capacityPctText = document.getElementById('capacityPctText');
+    const capacityBar = document.getElementById('capacityBar');
+    const capacityDetailText = document.getElementById('capacityDetailText');
+    const sheetEmptyState = document.getElementById('sheetEmptyState');
+    const sheetPreviewImg = document.getElementById('sheetPreviewImg');
+    const stagedQueue = document.getElementById('stagedQueue');
+    const oneClickPrintBtn = document.getElementById('oneClickPrintBtn');
+    const downloadSheetJpgBtn = document.getElementById('downloadSheetJpgBtn');
+    const downloadSheetPdfBtn = document.getElementById('downloadSheetPdfBtn');
+    const clearSheetBtn = document.getElementById('clearSheetBtn');
 
     let selectedFile = null;
     let selectedBg = 'blue';
     let selectedMode = 'studio';
+    let currentJobId = null;
+    let personCounter = 1;
+
+    // ── Helper: Stepper ───────────────────────────────────────────
+    function stepCount(id, delta) {
+      const el = document.getElementById(id);
+      let val = parseInt(el.value || '0', 10) + delta;
+      val = Math.max(0, Math.min(parseInt(el.max || '100', 10), val));
+      el.value = val;
+    }
 
     // ── Drag & Drop ───────────────────────────────────────────────
     ['dragenter', 'dragover'].forEach(eventName => {
@@ -664,7 +1319,6 @@
 
     // ── Clipboard Paste (Ctrl+V) & URL Handling ───────────────────
     window.addEventListener('paste', async (e) => {
-      // 1. Check if the clipboard contains an image file/blob
       const items = (e.clipboardData || window.clipboardData).items;
       if (items) {
         for (let i = 0; i < items.length; i++) {
@@ -680,7 +1334,6 @@
         }
       }
 
-      // 2. Check if text pasted is an image URL
       const pastedText = (e.clipboardData || window.clipboardData).getData('text');
       if (pastedText && isImageUrl(pastedText.trim())) {
         e.preventDefault();
@@ -689,7 +1342,6 @@
       }
     });
 
-    // Handle manual URL submit via button or pressing Enter
     pasteLoadBtn.addEventListener('click', () => {
       const url = pasteInput.value.trim();
       if (url) fetchImageFromUrl(url);
@@ -715,18 +1367,16 @@
     }
 
     async function fetchImageFromUrl(url) {
-      hideError();
+      hideNotifications();
       pasteLoadBtn.textContent = 'Loading...';
       pasteLoadBtn.disabled = true;
 
       try {
         let blob;
         if (url.startsWith('data:image/')) {
-          // Convert data URI to Blob
           const res = await fetch(url);
           blob = await res.blob();
         } else {
-          // Fetch through backend proxy to avoid CORS blocks
           const proxyUrl = `/fetch-image?url=${encodeURIComponent(url)}`;
           const res = await fetch(proxyUrl);
           if (!res.ok) {
@@ -757,7 +1407,7 @@
         showError('Please select or paste a valid image file (JPG or PNG).');
         return;
       }
-      hideError();
+      hideNotifications();
       resultSection.style.display = 'none';
       loadingSection.style.display = 'none';
       formSection.style.display = 'flex';
@@ -773,6 +1423,7 @@
         pasteWrap.style.display = 'none';
         filePreview.style.display = 'flex';
         processBtn.disabled = false;
+        quickAddDirectBtn.disabled = false;
       };
       reader.readAsDataURL(file);
     }
@@ -791,6 +1442,7 @@
       pasteWrap.style.display = 'flex';
       filePreview.style.display = 'none';
       processBtn.disabled = true;
+      quickAddDirectBtn.disabled = true;
     }
 
     // ── Background Color Toggle ───────────────────────────────────
@@ -808,6 +1460,21 @@
         modeOpts.forEach(o => o.classList.remove('selected'));
         opt.classList.add('selected');
         selectedMode = opt.dataset.mode;
+
+        // Update badge
+        if (selectedMode === 'studio') {
+          engineBadge.textContent = 'Qwen AI Studio ($0.03)';
+          processBtn.textContent = 'Generate Passport Photo';
+        } else if (selectedMode === 'crop_only') {
+          engineBadge.textContent = 'Quick Crop Only ($0.00)';
+          processBtn.textContent = '⚡ Quick Crop & Preview';
+        } else if (selectedMode === 'comfyui') {
+          engineBadge.textContent = 'ComfyUI (Local GPU)';
+          processBtn.textContent = 'Generate via ComfyUI';
+        } else {
+          engineBadge.textContent = 'Classic CV (Local)';
+          processBtn.textContent = 'Generate via Classic CV';
+        }
       });
     });
 
@@ -822,8 +1489,8 @@
     processBtn.addEventListener('click', async () => {
       if (!selectedFile) return;
 
-      hideError();
-      setProgress(2, 'Uploading photo...');
+      hideNotifications();
+      setProgress(2, 'Uploading portrait...');
       formSection.style.display = 'none';
       loadingSection.style.display = 'flex';
 
@@ -850,6 +1517,7 @@
         }
 
         const { job_id } = await startRes.json();
+        currentJobId = job_id;
 
         await new Promise((resolve, reject) => {
           const source = new EventSource(`/process/stream/${job_id}`);
@@ -884,12 +1552,124 @@
         downloadBtn.href = objectUrl;
         downloadBtn.download = `passport_${selectedBg}.jpg`;
 
+        // Set default label for this customer
+        personLabelInput.value = `Person ${personCounter}`;
+
         loadingSection.style.display = 'none';
         resultSection.style.display = 'flex';
       } catch (err) {
         loadingSection.style.display = 'none';
         formSection.style.display = 'flex';
         showError(err.message || 'An error occurred during processing.');
+      }
+    });
+
+    // ── Direct Quick Add to Sheet (Skip AI / Instant Crop) ────────
+    quickAddDirectBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+      hideNotifications();
+
+      const label = prompt('Customer Name / Label:', `Person ${personCounter}`) || `Person ${personCounter}`;
+      const ppStr = prompt('Number of Passport copies (35x45mm):', '4');
+      const stStr = prompt('Number of Stamp copies (20x25mm):', '0');
+
+      const ppCount = parseInt(ppStr || '0', 10);
+      const stCount = parseInt(stStr || '0', 10);
+
+      if (ppCount <= 0 && stCount <= 0) {
+        showError('Select at least 1 Passport or Stamp copy.');
+        return;
+      }
+
+      quickAddDirectBtn.textContent = 'Adding...';
+      quickAddDirectBtn.disabled = true;
+
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      formData.append('passport_count', ppCount);
+      formData.append('stamp_count', stCount);
+      formData.append('label', label);
+      formData.append('bg', selectedBg);
+
+      try {
+        const res = await fetch('/sheet/add', {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (!res.ok) {
+          let errText = 'Failed to stage to A4 sheet.';
+          try {
+            const errData = await res.json();
+            errText = errData.detail || errText;
+          } catch (_) {}
+          throw new Error(errText);
+        }
+
+        const data = await res.json();
+        showSuccess(data.message || `Added ${label} to A4 sheet!`);
+        personCounter++;
+        clearSelectedFile();
+        updateSheetUI(data.state);
+      } catch (err) {
+        showError(err.message || 'Failed to add to A4 sheet.');
+      } finally {
+        quickAddDirectBtn.textContent = '⚡ Quick Stage to A4';
+        quickAddDirectBtn.disabled = false;
+      }
+    });
+
+    // ── Stage Processed Result to A4 Sheet ─────────────────────────
+    stageBtn.addEventListener('click', async () => {
+      if (!currentJobId) {
+        showError('No processed photo available to stage.');
+        return;
+      }
+
+      const ppCount = parseInt(passportCountInput.value || '0', 10);
+      const stCount = parseInt(stampCountInput.value || '0', 10);
+      const label = personLabelInput.value.trim() || `Person ${personCounter}`;
+
+      if (ppCount <= 0 && stCount <= 0) {
+        showError('Please select at least 1 Passport or Stamp copy to add.');
+        return;
+      }
+
+      stageBtn.textContent = 'Staging...';
+      stageBtn.disabled = true;
+      hideNotifications();
+
+      const formData = new FormData();
+      formData.append('job_id', currentJobId);
+      formData.append('passport_count', ppCount);
+      formData.append('stamp_count', stCount);
+      formData.append('label', label);
+      formData.append('bg', selectedBg);
+
+      try {
+        const res = await fetch('/sheet/add', {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (!res.ok) {
+          let errText = 'Failed to stage to A4 sheet.';
+          try {
+            const errData = await res.json();
+            errText = errData.detail || errText;
+          } catch (_) {}
+          throw new Error(errText);
+        }
+
+        const data = await res.json();
+        showSuccess(`✓ Added ${label} (${ppCount} PP, ${stCount} Stamp) to A4 sheet!`);
+        personCounter++;
+        updateSheetUI(data.state);
+      } catch (err) {
+        showError(err.message || 'Failed to add to A4 sheet.');
+      } finally {
+        stageBtn.textContent = '➕ Add Copies to A4 Print Sheet';
+        stageBtn.disabled = false;
       }
     });
 
@@ -900,15 +1680,168 @@
       clearSelectedFile();
     });
 
+    // ── Sheet State Management & UI Updates ───────────────────────
+    async function loadSheetState() {
+      try {
+        const res = await fetch('/sheet/state');
+        if (res.ok) {
+          const state = await res.json();
+          updateSheetUI(state);
+        }
+      } catch (e) {
+        console.error('Failed to load sheet state:', e);
+      }
+    }
+
+    function updateSheetUI(state) {
+      if (!state) return;
+      const cap = state.capacity;
+      const batches = state.batches || [];
+
+      // Update badge
+      sheetSummaryBadge.textContent = `${cap.total_passport} PP • ${cap.total_stamp} ST`;
+
+      // Update capacity bar
+      const pct = cap.occupancy_pct || 0;
+      capacityPctText.textContent = `${pct}% Used`;
+      capacityBar.style.width = `${pct}%`;
+      capacityBar.className = 'capacity-bar' + (pct >= 100 ? ' full' : (pct >= 80 ? ' warning' : ''));
+
+      if (batches.length === 0) {
+        capacityDetailText.textContent = `Empty sheet. Maximum space: up to ${cap.max_passport_only} Passport or ${cap.max_stamp_only} Stamp copies.`;
+        sheetEmptyState.style.display = 'flex';
+        sheetPreviewImg.style.display = 'none';
+        sheetPreviewImg.src = '';
+        stagedQueue.innerHTML = `<div style="color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 0.5rem;">No customers staged yet.</div>`;
+
+        oneClickPrintBtn.disabled = true;
+        downloadSheetJpgBtn.classList.add('disabled');
+        downloadSheetPdfBtn.classList.add('disabled');
+        clearSheetBtn.classList.add('disabled');
+      } else {
+        capacityDetailText.textContent = `${cap.total_passport} Passport, ${cap.total_stamp} Stamp photos staged. Remaining: up to ${cap.remaining_pp_slots} PP or ${cap.remaining_st_slots} Stamp slots open.`;
+
+        // Update preview image with cache busting
+        sheetEmptyState.style.display = 'none';
+        sheetPreviewImg.style.display = 'block';
+        sheetPreviewImg.src = `/sheet/preview?t=${Date.now()}`;
+
+        // Enable buttons
+        oneClickPrintBtn.disabled = false;
+        downloadSheetJpgBtn.classList.remove('disabled');
+        downloadSheetPdfBtn.classList.remove('disabled');
+        clearSheetBtn.classList.remove('disabled');
+
+        // Render staged items
+        stagedQueue.innerHTML = '';
+        batches.forEach(b => {
+          const item = document.createElement('div');
+          item.className = 'staged-item';
+          item.innerHTML = `
+            <img src="${b.pp_url || ''}" alt="thumb">
+            <div class="staged-item-info">
+              <div class="staged-item-name">${escapeHtml(b.label)}</div>
+              <div class="staged-item-copies">${b.passport_count > 0 ? `${b.passport_count} × Passport` : ''}${b.passport_count > 0 && b.stamp_count > 0 ? ' • ' : ''}${b.stamp_count > 0 ? `${b.stamp_count} × Stamp` : ''}</div>
+            </div>
+            <button type="button" class="btn-item-remove" title="Remove customer" onclick="removeBatch('${b.id}')">&times;</button>
+          `;
+          stagedQueue.appendChild(item);
+        });
+      }
+    }
+
+    // ── Remove Batch ──────────────────────────────────────────────
+    window.removeBatch = async function(batchId) {
+      if (!confirm('Remove this person from the sheet?')) return;
+      hideNotifications();
+      try {
+        const formData = new FormData();
+        formData.append('batch_id', batchId);
+        const res = await fetch('/sheet/remove', { method: 'POST', body: formData });
+        if (res.ok) {
+          const data = await res.json();
+          updateSheetUI(data.state);
+        } else {
+          const err = await res.json();
+          showError(err.detail || 'Failed to remove batch.');
+        }
+      } catch (err) {
+        showError('Network error while removing batch.');
+      }
+    };
+
+    // ── Clear Sheet ───────────────────────────────────────────────
+    clearSheetBtn.addEventListener('click', async () => {
+      if (!confirm('Are you sure you want to clear the entire A4 sheet?')) return;
+      hideNotifications();
+      try {
+        const res = await fetch('/sheet/clear', { method: 'POST' });
+        if (res.ok) {
+          const data = await res.json();
+          updateSheetUI(data.state);
+          showSuccess('A4 sheet cleared!');
+        }
+      } catch (err) {
+        showError('Failed to clear sheet.');
+      }
+    });
+
+    // ── One-Click Print ───────────────────────────────────────────
+    oneClickPrintBtn.addEventListener('click', async () => {
+      hideNotifications();
+      const originalText = oneClickPrintBtn.innerHTML;
+      oneClickPrintBtn.innerHTML = '🖨️ Sending to printer...';
+      oneClickPrintBtn.disabled = true;
+
+      try {
+        const res = await fetch('/sheet/print', { method: 'POST' });
+        if (!res.ok) {
+          const errData = await res.json();
+          throw new Error(errData.detail || 'Printing command failed.');
+        }
+        const data = await res.json();
+        showSuccess(data.message || 'A4 sheet sent directly to default printer!');
+      } catch (err) {
+        showError(err.message || 'Could not print A4 sheet.');
+      } finally {
+        oneClickPrintBtn.innerHTML = originalText;
+        oneClickPrintBtn.disabled = false;
+      }
+    });
+
+    // ── Sheet Preview Click (open high-res in new tab) ─────────────
+    sheetPreviewImg.addEventListener('click', () => {
+      window.open('/sheet/preview', '_blank');
+    });
+
     function showError(msg) {
       errorBox.textContent = msg;
       errorBox.style.display = 'block';
+      successBox.style.display = 'none';
+      errorBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
-    function hideError() {
-      errorBox.textContent = '';
+    function showSuccess(msg) {
+      successBox.textContent = msg;
+      successBox.style.display = 'block';
       errorBox.style.display = 'none';
     }
+
+    function hideNotifications() {
+      errorBox.textContent = '';
+      errorBox.style.display = 'none';
+      successBox.textContent = '';
+      successBox.style.display = 'none';
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/[&<>'"]/g,
+        tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+      );
+    }
+
+    // Initialize state on load
+    loadSheetState();
   </script>
 </body>
 </html>

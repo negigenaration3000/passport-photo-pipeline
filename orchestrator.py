@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 load_dotenv()
 import numpy as np
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 from PIL import Image
 
 from config import settings
@@ -24,6 +24,7 @@ from pipeline.step08_restore       import restore
 from pipeline.step09_10_frequency  import separate, blend
 from pipeline.step11_crop          import crop
 from pipeline.step12_tile          import tile
+from pipeline.sheet_packer         import PASSPORT_W, PASSPORT_H, STAMP_W, STAMP_H
 
 MAX_INPUT_LONG_SIDE = 1000
 
@@ -117,6 +118,25 @@ def _studio_enhance_qwen(
 _studio_enhance_flux = _studio_enhance_qwen
 
 
+def crop_both_sizes(
+    image: Image.Image,
+    face: Optional[Any] = None,
+    bg_color: tuple = settings.BG_BLUE,
+) -> tuple[Image.Image, Image.Image]:
+    """
+    Given an aligned or processed portrait, crop to both Passport (35x45mm)
+    and Stamp (20x25mm) ICAO specifications at 300 DPI.
+    """
+    if face is None:
+        face = analyse(np.array(image))
+    if face is None:
+        raise RuntimeError("Face not detected — cannot crop to ICAO spec.")
+
+    passport = crop(image, matte=None, face=face, bg_color=bg_color, target_w=PASSPORT_W, target_h=PASSPORT_H)
+    stamp = crop(image, matte=None, face=face, bg_color=bg_color, target_w=STAMP_W, target_h=STAMP_H)
+    return passport, stamp
+
+
 def process(
     image_path:  str | Path,
     output_path: str | Path,
@@ -125,12 +145,13 @@ def process(
     fidelity:    float = 0.95,
     tile_output: bool = False,
     on_progress: Optional[Callable[[int, str], None]] = None,
-    mode:        str  = "studio",   # "studio" (Qwen-Image-Edit) | "classic" (12-step CV) | "comfyui"
+    mode:        str  = "studio",   # "studio" (Qwen) | "crop_only" | "classic" | "comfyui"
 ) -> dict:
     """
     Passport photo pipeline.
     Modes:
       - "studio": Next-gen open-weight Qwen-Image-Edit via fal.ai (preserves identity, jewelry, clothing, studio lighting & solid BG).
+      - "crop_only": Zero AI / Instant local ICAO face detection and crop only ($0.00 cost).
       - "classic": 12-step CV pipeline (BiRefNet + CLAHE + CodeFormer).
       - "comfyui": Local/serverless GPU backend (BiRefNet + InstantID + IC-Light).
     """
@@ -143,6 +164,47 @@ def process(
 
     # ── Cap input resolution before pipeline starts ──────────────
     raw = _cap_resolution(Image.open(image_path).convert("RGB"))
+
+    # ══════════════════════════════════════════════════════════════
+    # MODE D: Quick Crop Only (Zero AI / Fast Local Shaping & Crop)
+    # ══════════════════════════════════════════════════════════════
+    if mode == "crop_only":
+        report(20, "[1/2] Aligning portrait & face detection...")
+        aligned = align(raw)
+
+        report(60, "[2/2] Detecting face & cropping to ICAO spec...")
+        face = analyse(np.array(aligned))
+        if face is None:
+            raise RuntimeError("Face not detected — cannot crop to ICAO spec.")
+
+        passport = crop(aligned, matte=None, face=face, bg_color=bg_color, target_w=PASSPORT_W, target_h=PASSPORT_H)
+
+        if tile_output:
+            report(95, "Tiling on A4...")
+            out = tile(passport, output_path)
+        else:
+            out = Path(output_path)
+            passport.save(out, dpi=(settings.DPI, settings.DPI), quality=97)
+
+        if on_progress is not None:
+            on_progress(100, "Complete!")
+
+        meta = {
+            "output":      str(out),
+            "cost_usd":    0.0,
+            "cost_bdt":    0.0,
+            "lum_delta":   0.0,
+            "tilt_deg":    getattr(face, "tilt_deg", 0.0),
+            "enhanced":    False,
+            "mode":        "crop_only",
+            "engine":      "local_crop",
+        }
+        try:
+            print(f"\n✅ Done → {out}")
+            print(f"   Mode: Quick Crop Only (Instant / $0.00)")
+        except UnicodeEncodeError:
+            print(f"\n[DONE] -> {out}")
+        return meta
 
     # ══════════════════════════════════════════════════════════════
     # MODE C: ComfyUI (BiRefNet + InstantID + IC-Light Backend)
@@ -176,7 +238,7 @@ def process(
         if face is None:
             raise RuntimeError("Face not detected — cannot crop to ICAO spec.")
 
-        passport = crop(studio_img, matte=None, face=face, bg_color=bg_color)
+        passport = crop(studio_img, matte=None, face=face, bg_color=bg_color, target_w=PASSPORT_W, target_h=PASSPORT_H)
 
         if tile_output:
             report(95, "Tiling on A4...")
@@ -229,7 +291,7 @@ def process(
 
         # ── Step 4: ICAO crop ─────────────────────────────────────
         report(90, "[4/4] Cropping to ICAO spec (35x45mm @ 300 DPI)...")
-        passport = crop(studio_img, matte=None, face=face, bg_color=bg_color)
+        passport = crop(studio_img, matte=None, face=face, bg_color=bg_color, target_w=PASSPORT_W, target_h=PASSPORT_H)
 
         if tile_output:
             report(95, "Tiling on A4...")
@@ -318,7 +380,7 @@ def process(
     if face is None:
         raise RuntimeError("Face not detected — cannot crop to ICAO spec.")
 
-    passport = crop(textured, refined_matte, face, bg_color=bg_color)
+    passport = crop(textured, refined_matte, face, bg_color=bg_color, target_w=PASSPORT_W, target_h=PASSPORT_H)
 
     # ── Step 12: A4 tiling ────────────────────────────────────────
     if tile_output:
