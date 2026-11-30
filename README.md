@@ -12,7 +12,9 @@ An automated 12-step hybrid AI and computer-vision pipeline that transforms raw 
 - **CodeFormer Facial Restoration**: Enhances clarity and facial features.
 - **Authentic Texture Preservation**: Employs frequency separation pre-CodeFormer and re-blends authentic high-frequency skin pores post-CodeFormer to prevent plastic/artificial skin.
 - **ICAO 9303 Compliant Framing**: Enforces head-to-frame ratios and eye-height constraints on standard studio blue or white backgrounds.
-- **A4 Print Layout**: Generates 300 DPI A4 sheets (30 tiled photos) with 1px cut marks for guillotine/scissor trimming.
+- **Qwen AI Studio & Quick Crop Modes**: Choose between open-weight Qwen-Image-Edit cloud AI ($0.03) or zero-cost, instant local ICAO crop ($0.00).
+- **Multi-Customer A4 Print Station**: Stage multiple customers onto a single 300 DPI A4 sheet with mixed Passport (35×45mm) and Stamp (20×25mm) copies, straight-line guillotine cutting guides, and capacity limit tracking.
+- **Dad-Proof One-Click Printing**: Windows printer settings locked in once—prints silently to the default printer with zero confusing dialogs.
 
 ---
 
@@ -66,7 +68,18 @@ FAL_KEY=your_fal_key_here
 
 ## Usage
 
-### Run the Pipeline
+### 1. Launch the Web UI & Print Station (Recommended)
+```bash
+uvicorn server:app --reload --port 8000
+```
+Open [http://localhost:8000](http://localhost:8000) in your browser:
+- Drag-and-drop or paste (`Ctrl+V`) customer portraits.
+- Select **Qwen AI Studio** ($0.03) or **Quick Crop Only** ($0.00 local).
+- Set copies: e.g. 4 Passport + 2 Stamp copies, and click **Stage on A4 Sheet**.
+- Rinse and repeat for Customer 2, Customer 3, etc.
+- When ready, click **One-Click Print A4 Sheet** or download the 300 DPI JPG / PDF!
+
+### 2. Run CLI Pipeline
 ```bash
 python orchestrator.py <input_image_path> <output_image_path> <background_color>
 ```
