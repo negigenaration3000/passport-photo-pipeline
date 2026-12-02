@@ -1,5 +1,5 @@
 """
-Unit tests for A4 Sheet Guillotine Packing Engine and Sheet API Endpoints
+Unit tests for A4 Sheet DP Guillotine Packing Engine and Sheet API Endpoints
 """
 
 import io
@@ -15,11 +15,14 @@ from pipeline.sheet_packer import (
     PASSPORT_H,
     STAMP_W,
     STAMP_H,
+    MAX_PASSPORT_ONLY,
+    MAX_STAMP_ONLY,
     calculate_capacity,
     can_add_batch,
     render_a4_sheet,
+    solve_optimal_layout,
 )
-from server import app, CURRENT_SHEET, JOBS
+from server import app, CURRENT_SHEET
 
 
 class TestSheetPacker(unittest.TestCase):
@@ -32,22 +35,43 @@ class TestSheetPacker(unittest.TestCase):
         self.assertEqual(cap["total_passport"], 0)
         self.assertEqual(cap["total_stamp"], 0)
         self.assertEqual(cap["used_height_px"], 0)
-        self.assertEqual(cap["remaining_pp_slots"], 30)
-        self.assertEqual(cap["remaining_st_slots"], 90)
+        self.assertEqual(cap["remaining_pp_slots"], MAX_PASSPORT_ONLY)
+        self.assertEqual(cap["remaining_st_slots"], MAX_STAMP_ONLY)
+        self.assertGreaterEqual(MAX_PASSPORT_ONLY, 31)
+        self.assertGreaterEqual(MAX_STAMP_ONLY, 95)
         self.assertEqual(cap["occupancy_pct"], 0.0)
 
-    def test_calculate_capacity_single_batch(self):
-        batches = [{"passport_count": 4, "stamp_count": 2}]
-        cap = calculate_capacity(batches)
+    def test_4_passport_rotates_to_save_10mm(self):
+        cap = calculate_capacity([{"passport_count": 4, "stamp_count": 0}])
         self.assertTrue(cap["fits"])
-        self.assertEqual(cap["total_passport"], 4)
-        self.assertEqual(cap["total_stamp"], 2)
-        self.assertEqual(cap["passport_rows"], 1)
-        self.assertEqual(cap["stamp_rows"], 1)
-        self.assertGreater(cap["remaining_pp_slots"], 20)
+        self.assertEqual(cap["used_height_px"], PASSPORT_W)  # 413 px (~35mm instead of 45mm)
+        self.assertGreaterEqual(cap["saved_height_mm"], 9.5)
+        self.assertIn("4 PP rot", cap["layout_summary"])
+
+    def test_5_passport_stays_upright_single_row(self):
+        cap = calculate_capacity([{"passport_count": 5, "stamp_count": 0}])
+        self.assertTrue(cap["fits"])
+        self.assertEqual(cap["used_height_px"], PASSPORT_H)  # 531 px (5 upright in 1 row)
+        self.assertEqual(cap["saved_height_mm"], 0.0)
+        self.assertIn("5 PP up", cap["layout_summary"])
+
+    def test_6_passport_saves_20mm_with_two_rotated_rows(self):
+        cap = calculate_capacity([{"passport_count": 6, "stamp_count": 0}])
+        self.assertTrue(cap["fits"])
+        self.assertGreaterEqual(cap["saved_height_mm"], 19.5)
+        _, _, plan = solve_optimal_layout(6, 0)
+        self.assertEqual(len(plan), 2)
+        self.assertTrue(all(b.pp_rotated for b in plan))
+
+    def test_mixed_4_pp_and_4_stamp_share_single_row(self):
+        # 4 PP upright (531px high) + 4 ST rotated (2x2 = 496px <= 531px) fit on ONE shelf!
+        cap = calculate_capacity([{"passport_count": 4, "stamp_count": 4}])
+        self.assertTrue(cap["fits"])
+        self.assertEqual(cap["used_height_px"], PASSPORT_H)
+        self.assertGreaterEqual(cap["saved_height_mm"], 26.5)
 
     def test_can_add_batch_rejection(self):
-        batches = [{"passport_count": 30, "stamp_count": 0}]
+        batches = [{"passport_count": MAX_PASSPORT_ONLY, "stamp_count": 0}]
         cap = calculate_capacity(batches)
         self.assertTrue(cap["fits"])
 
@@ -56,7 +80,7 @@ class TestSheetPacker(unittest.TestCase):
         self.assertIn("A4 Sheet Limit Exceeded", msg)
         self.assertEqual(rem_cap["remaining_pp_slots"], 0)
 
-    def test_render_a4_sheet(self):
+    def test_render_a4_sheet_mixed_and_rotated(self):
         dummy_pp = Image.new("RGB", (PASSPORT_W, PASSPORT_H), (0, 100, 255))
         dummy_st = Image.new("RGB", (STAMP_W, STAMP_H), (0, 100, 255))
         batches = [
@@ -65,8 +89,8 @@ class TestSheetPacker(unittest.TestCase):
                 "label": "Person 1",
                 "passport_image": dummy_pp,
                 "stamp_image": dummy_st,
-                "passport_count": 4,
-                "stamp_count": 2,
+                "passport_count": 6,
+                "stamp_count": 4,
             }
         ]
         sheet = render_a4_sheet(batches, draw_cut_lines=True)
@@ -84,6 +108,7 @@ class TestSheetEndpoints(unittest.TestCase):
         data = resp.json()
         self.assertEqual(len(data["batches"]), 0)
         self.assertEqual(data["capacity"]["total_passport"], 0)
+        self.assertEqual(data["capacity"]["max_passport_only"], MAX_PASSPORT_ONLY)
 
     def test_sheet_add_via_upload_and_clear(self):
         dummy_pp = Image.new("RGB", (PASSPORT_W, PASSPORT_H), (0, 100, 255))
@@ -97,21 +122,20 @@ class TestSheetEndpoints(unittest.TestCase):
         with patch("server.crop_both_sizes", return_value=(dummy_pp, dummy_st)):
             resp = self.client.post(
                 "/sheet/add",
-                data={"passport_count": 4, "stamp_count": 2, "label": "Customer A"},
+                data={"passport_count": 4, "stamp_count": 4, "label": "Customer A"},
                 files={"file": ("test.jpg", img_bytes, "image/jpeg")},
             )
             self.assertEqual(resp.status_code, 200)
             data = resp.json()
             self.assertTrue(data["success"])
+            self.assertGreater(data["state"]["capacity"]["saved_height_mm"], 20.0)
             self.assertEqual(len(CURRENT_SHEET), 1)
             self.assertEqual(CURRENT_SHEET[0]["label"], "Customer A")
 
-            # Check preview endpoint
             prev_resp = self.client.get("/sheet/preview")
             self.assertEqual(prev_resp.status_code, 200)
             self.assertEqual(prev_resp.headers["content-type"], "image/jpeg")
 
-            # Check remove endpoint
             batch_id = CURRENT_SHEET[0]["id"]
             rem_resp = self.client.post("/sheet/remove", data={"batch_id": batch_id})
             self.assertEqual(rem_resp.status_code, 200)
@@ -125,15 +149,13 @@ class TestSheetEndpoints(unittest.TestCase):
         img_bytes.seek(0)
 
         with patch("server.crop_both_sizes", return_value=(dummy_pp, dummy_st)):
-            # Fill the sheet with 30 PP (max capacity)
             resp = self.client.post(
                 "/sheet/add",
-                data={"passport_count": 30, "stamp_count": 0, "label": "Max Batch"},
+                data={"passport_count": MAX_PASSPORT_ONLY, "stamp_count": 0, "label": "Max Batch"},
                 files={"file": ("test.jpg", img_bytes, "image/jpeg")},
             )
             self.assertEqual(resp.status_code, 200)
 
-            # Try to add 1 more PP -> should fail with 400
             img_bytes.seek(0)
             overflow_resp = self.client.post(
                 "/sheet/add",

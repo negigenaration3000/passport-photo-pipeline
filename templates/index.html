@@ -1176,7 +1176,7 @@
             <div id="capacityBar" class="capacity-bar"></div>
           </div>
           <div id="capacityDetailText" class="capacity-detail">
-            Empty sheet. Maximum space: up to 30 Passport or 90 Stamp copies.
+            Empty sheet. Maximum space: up to 31 Passport or 95 Stamp copies.
           </div>
         </div>
 
@@ -1719,7 +1719,9 @@
         downloadSheetPdfBtn.classList.add('disabled');
         clearSheetBtn.classList.add('disabled');
       } else {
-        capacityDetailText.textContent = `${cap.total_passport} Passport, ${cap.total_stamp} Stamp photos staged. Remaining: up to ${cap.remaining_pp_slots} PP or ${cap.remaining_st_slots} Stamp slots open.`;
+        const savedNote = cap.saved_height_mm > 0 ? ` • Saves ${cap.saved_height_mm}mm paper` : '';
+        const cutNote = cap.paper_cut_mm > 0 ? ` • Cut at ${cap.paper_cut_mm}mm${savedNote}` : '';
+        capacityDetailText.textContent = `${cap.total_passport} PP, ${cap.total_stamp} ST staged${cutNote}. Open: +${cap.remaining_pp_slots} PP or +${cap.remaining_st_slots} ST.`;
 
         // Update preview image with cache busting
         sheetEmptyState.style.display = 'none';
