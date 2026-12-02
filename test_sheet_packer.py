@@ -207,6 +207,32 @@ class TestSheetEndpoints(unittest.TestCase):
                         self.assertEqual(tone_resp.status_code, 200)
                         self.assertEqual(tone_resp.json()["tone"]["brightness"], 15)
 
+                        set_resp = self.client.post(
+                            "/sheet/printer-profile/settings",
+                            data={
+                                "printer": "EPSON L3110 Series",
+                                "media_type": "psk:PhotographicMatte",
+                                "quality": "ns0000:StandardVivid",
+                                "color": "psk:Monochrome",
+                                "copies": "2",
+                                "brightness": "10",
+                                "contrast": "5",
+                                "saturation": "-5",
+                                "vivid": "false",
+                            },
+                        )
+                        self.assertEqual(set_resp.status_code, 200)
+                        sdata = set_resp.json()
+                        self.assertEqual(sdata["driver_prefs"]["media_type"], "psk:PhotographicMatte")
+                        self.assertEqual(sdata["driver_prefs"]["quality"], "ns0000:StandardVivid")
+                        self.assertEqual(sdata["driver_prefs"]["copies"], 2)
+                        self.assertEqual(sdata["tone"]["contrast"], 5)
+
+                        rst_resp = self.client.post("/sheet/printer-profile/reset")
+                        self.assertEqual(rst_resp.status_code, 200)
+                        self.assertEqual(rst_resp.json()["driver_prefs"]["media_type"], "ns0000:EpsonPhotoPaperGlossy")
+                        self.assertEqual(rst_resp.json()["driver_prefs"]["copies"], 1)
+
             batch_id = CURRENT_SHEET[0]["id"]
             rem_resp = self.client.post("/sheet/remove", data={"batch_id": batch_id})
             self.assertEqual(rem_resp.status_code, 200)

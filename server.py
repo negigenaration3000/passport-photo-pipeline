@@ -421,21 +421,70 @@ def update_print_tone(
     enabled: bool = Form(True),
     brightness: int = Form(15),
     vivid: bool = Form(True),
+    contrast: int = Form(0),
+    saturation: int = Form(0),
 ):
-    """Persist glossy print brightness/vivid tone boost without any popup dialog."""
+    """Persist glossy print brightness/contrast/saturation/vivid boost without any popup dialog."""
     return windows_printer.set_print_tone(
         enabled=enabled,
         brightness=brightness,
         vivid=vivid,
+        contrast=contrast,
+        saturation=saturation,
         profile_dir=settings.OUTPUT_DIR,
     )
 
 
+@app.post("/sheet/printer-profile/settings")
+def update_manual_print_settings(
+    printer: Optional[str] = Form(None),
+    media_size: Optional[str] = Form(None),
+    media_type: Optional[str] = Form(None),
+    quality: Optional[str] = Form(None),
+    color: Optional[str] = Form(None),
+    copies: Optional[int] = Form(None),
+    tone_enabled: Optional[bool] = Form(None),
+    brightness: Optional[int] = Form(None),
+    contrast: Optional[int] = Form(None),
+    saturation: Optional[int] = Form(None),
+    vivid: Optional[bool] = Form(None),
+):
+    """Save manual printer, paper, quality, color, copies, and tone adjustments."""
+    return windows_printer.save_manual_print_settings(
+        printer=printer,
+        media_size=media_size,
+        media_type=media_type,
+        quality=quality,
+        color=color,
+        copies=copies,
+        tone_enabled=tone_enabled,
+        brightness=brightness,
+        contrast=contrast,
+        saturation=saturation,
+        vivid=vivid,
+        use_saved_devmode=False,
+        profile_dir=settings.OUTPUT_DIR,
+    )
+
+
+@app.post("/sheet/printer-profile/reset")
+def reset_manual_print_settings():
+    """Reset manual print settings back to A4 Glossy High Bright +15 Vivid defaults."""
+    return windows_printer.reset_manual_print_settings(profile_dir=settings.OUTPUT_DIR)
+
+
 @app.post("/sheet/print")
-def print_sheet(printer: Optional[str] = Form(None)):
+def print_sheet(
+    printer: Optional[str] = Form(None),
+    media_size: Optional[str] = Form(None),
+    media_type: Optional[str] = Form(None),
+    quality: Optional[str] = Form(None),
+    color: Optional[str] = Form(None),
+    copies: Optional[int] = Form(None),
+):
     """
     Zero-popup Dad-Proof silent Windows A4 print using saved Epson DEVMODE profile
-    (or automatic A4 Photo Paper Glossy High Quality baseline).
+    or configured paper/quality/color/tone settings.
     """
     if not SHEET_OUTPUT_JPG.is_file():
         raise HTTPException(status_code=400, detail="No A4 sheet image generated yet to print")
@@ -445,6 +494,11 @@ def print_sheet(printer: Optional[str] = Form(None)):
             image_path=SHEET_OUTPUT_JPG,
             printer_name=printer,
             profile_dir=settings.OUTPUT_DIR,
+            media_size=media_size,
+            media_type=media_type,
+            quality=quality,
+            color=color,
+            copies=copies,
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Print failed: {e}")

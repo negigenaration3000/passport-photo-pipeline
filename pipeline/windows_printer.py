@@ -101,7 +101,13 @@ Add-Type -TypeDefinition $csDevMode
 """
 
 _PS_BUILD_BASELINE_FN = r"""
-function Get-PhotoBaselineDevMode([string]$printerName) {
+function Get-PhotoBaselineDevMode(
+    [string]$printerName,
+    [string]$prefSize = "psk:ISOA4",
+    [string]$prefMedia = "ns0000:EpsonPhotoPaperGlossy",
+    [string]$prefQual = "ns0000:HighQuality",
+    [string]$prefColor = "psk:Color"
+) {
     $psvr = New-Object System.Printing.LocalPrintServer
     $pq = $psvr.GetPrintQueue($printerName)
     $tkt = $pq.DefaultPrintTicket.Clone()
@@ -118,10 +124,10 @@ function Get-PhotoBaselineDevMode([string]$printerName) {
     $capXml.Load($capStream)
 
     $targets = @(
-        @("psk:PageMediaSize", @("psk:ISOA4")),
-        @("psk:PageMediaType", @("ns0000:EpsonPhotoPaperGlossy", "psk:PhotographicGlossy", "psk:Photographic")),
-        @("psk:PageOutputQuality", @("ns0000:HighQuality", "psk:High", "psk:Photographic")),
-        @("psk:PageOutputColor", @("psk:Color")),
+        @("psk:PageMediaSize", @($prefSize, "psk:ISOA4")),
+        @("psk:PageMediaType", @($prefMedia, "ns0000:EpsonPhotoPaperGlossy", "psk:PhotographicGlossy", "psk:Photographic", "psk:Plain")),
+        @("psk:PageOutputQuality", @($prefQual, "ns0000:HighQuality", "psk:High", "psk:Photographic", "ns0000:Standard")),
+        @("psk:PageOutputColor", @($prefColor, "psk:Color")),
         @("psk:PageOrientation", @("psk:Portrait")),
         @("psk:PageColorManagement", @("psk:Driver"))
     )
@@ -130,6 +136,7 @@ function Get-PhotoBaselineDevMode([string]$printerName) {
         $optNode = $docXml.SelectSingleNode("//psf:Feature[@name='$feat']/psf:Option", $ns)
         if ($optNode -ne $null) {
             foreach ($cand in $pair[1]) {
+                if (-not $cand) { continue }
                 $supported = $capXml.SelectSingleNode("//psf:Feature[@name='$feat']/psf:Option[@name='$cand']", $ns)
                 if ($supported -ne $null) {
                     $optNode.SetAttribute("name", $cand)
@@ -278,7 +285,60 @@ def select_target_printer(
     return info.get("default") or (installed[0] if installed else None)
 
 
-DEFAULT_TONE = {"enabled": True, "brightness": 15, "vivid": True}
+DEFAULT_DRIVER_PREFS = {
+    "media_size": "psk:ISOA4",
+    "media_type": "ns0000:EpsonPhotoPaperGlossy",
+    "quality": "ns0000:HighQuality",
+    "color": "psk:Color",
+    "copies": 1,
+}
+
+DEFAULT_TONE = {
+    "enabled": True,
+    "brightness": 15,
+    "contrast": 0,
+    "saturation": 0,
+    "vivid": True,
+}
+
+PRINT_OPTION_CHOICES = {
+    "media_size": [
+        {"value": "psk:ISOA4", "label": "A4 (210 × 297 mm)"},
+        {"value": "psk:NorthAmericaLetter", "label": "Letter (8.5 × 11 in)"},
+    ],
+    "media_type": [
+        {"value": "ns0000:EpsonPhotoPaperGlossy", "label": "Photo Paper Glossy"},
+        {"value": "psk:PhotographicHighGloss", "label": "Ultra Glossy Photo Paper"},
+        {"value": "psk:PhotographicSemiGloss", "label": "Photo Paper Semi-Gloss"},
+        {"value": "psk:PhotographicMatte", "label": "Matte Photo Paper"},
+        {"value": "psk:HighResolution", "label": "High Resolution Paper"},
+        {"value": "psk:Plain", "label": "Plain Paper"},
+    ],
+    "quality": [
+        {"value": "ns0000:HighQuality", "label": "High Quality"},
+        {"value": "ns0000:StandardVivid", "label": "Standard Vivid"},
+        {"value": "ns0000:Standard", "label": "Standard"},
+        {"value": "ns0000:Draft", "label": "Draft"},
+    ],
+    "color": [
+        {"value": "psk:Color", "label": "Color"},
+        {"value": "psk:Monochrome", "label": "Black / Grayscale"},
+    ],
+}
+
+
+def _get_driver_prefs(meta: Dict[str, Any]) -> Dict[str, Any]:
+    raw = meta.get("driver_prefs")
+    prefs = dict(DEFAULT_DRIVER_PREFS)
+    if isinstance(raw, dict):
+        for k in ("media_size", "media_type", "quality", "color"):
+            if isinstance(raw.get(k), str) and raw[k].strip():
+                prefs[k] = raw[k].strip()
+        try:
+            prefs["copies"] = max(1, min(20, int(raw.get("copies", 1))))
+        except Exception:
+            prefs["copies"] = 1
+    return prefs
 
 
 def _get_tone(meta: Dict[str, Any], has_saved: bool) -> Dict[str, Any]:
@@ -286,51 +346,133 @@ def _get_tone(meta: Dict[str, Any], has_saved: bool) -> Dict[str, Any]:
     if isinstance(raw, dict):
         return {
             "enabled": bool(raw.get("enabled", not has_saved)),
-            "brightness": int(raw.get("brightness", 15)),
+            "brightness": max(-25, min(25, int(raw.get("brightness", 15)))),
+            "contrast": max(-25, min(25, int(raw.get("contrast", 0)))),
+            "saturation": max(-25, min(25, int(raw.get("saturation", 0)))),
             "vivid": bool(raw.get("vivid", True)),
         }
-    # When custom Epson DEVMODE (which already has Vivid + Brightness +15) is saved,
-    # software print tone boost defaults off to avoid doubling.
     return {
         "enabled": not has_saved,
         "brightness": 15,
+        "contrast": 0,
+        "saturation": 0,
         "vivid": True,
     }
+
+
+def save_manual_print_settings(
+    *,
+    printer: Optional[str] = None,
+    media_size: Optional[str] = None,
+    media_type: Optional[str] = None,
+    quality: Optional[str] = None,
+    color: Optional[str] = None,
+    copies: Optional[int] = None,
+    tone_enabled: Optional[bool] = None,
+    brightness: Optional[int] = None,
+    contrast: Optional[int] = None,
+    saturation: Optional[int] = None,
+    vivid: Optional[bool] = None,
+    use_saved_devmode: Optional[bool] = None,
+    profile_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Persist manual driver + tone print preferences cleanly without needing a popup."""
+    devmode_path, meta_path = _profile_paths(profile_dir)
+    meta_path.parent.mkdir(parents=True, exist_ok=True)
+    meta = _load_profile_meta(meta_path)
+    has_saved = devmode_path.is_file() and devmode_path.stat().st_size > 220
+
+    if printer is not None and printer.strip():
+        meta["preferred_printer"] = printer.strip()
+
+    prefs = _get_driver_prefs(meta)
+    if media_size is not None and media_size.strip():
+        prefs["media_size"] = media_size.strip()
+    if media_type is not None and media_type.strip():
+        prefs["media_type"] = media_type.strip()
+    if quality is not None and quality.strip():
+        prefs["quality"] = quality.strip()
+    if color is not None and color.strip():
+        prefs["color"] = color.strip()
+    if copies is not None:
+        prefs["copies"] = max(1, min(20, int(copies)))
+    meta["driver_prefs"] = prefs
+
+    tone = _get_tone(meta, has_saved)
+    if tone_enabled is not None:
+        tone["enabled"] = bool(tone_enabled)
+    if brightness is not None:
+        tone["brightness"] = max(-25, min(25, int(brightness)))
+    if contrast is not None:
+        tone["contrast"] = max(-25, min(25, int(contrast)))
+    if saturation is not None:
+        tone["saturation"] = max(-25, min(25, int(saturation)))
+    if vivid is not None:
+        tone["vivid"] = bool(vivid)
+    meta["tone"] = tone
+
+    if use_saved_devmode is not None:
+        meta["use_saved_devmode"] = bool(use_saved_devmode)
+
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    return get_printer_profile_status(profile_dir)
+
+
+def reset_manual_print_settings(profile_dir: Optional[Path] = None) -> Dict[str, Any]:
+    """Reset manual print tweaks back to Dad-Proof Glossy A4 defaults."""
+    _, meta_path = _profile_paths(profile_dir)
+    meta_path.parent.mkdir(parents=True, exist_ok=True)
+    meta = _load_profile_meta(meta_path)
+    meta["driver_prefs"] = dict(DEFAULT_DRIVER_PREFS)
+    meta["tone"] = dict(DEFAULT_TONE)
+    meta["use_saved_devmode"] = False
+    meta.pop("preferred_printer", None)
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    return get_printer_profile_status(profile_dir)
 
 
 def set_print_tone(
     enabled: bool,
     brightness: int = 15,
     vivid: bool = True,
+    contrast: int = 0,
+    saturation: int = 0,
     profile_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Persist print-time brightness/vivid compensation settings without a Windows popup."""
-    devmode_path, meta_path = _profile_paths(profile_dir)
-    meta_path.parent.mkdir(parents=True, exist_ok=True)
-    meta = _load_profile_meta(meta_path)
-    clamped_b = max(-25, min(25, int(brightness)))
-    meta["tone"] = {"enabled": bool(enabled), "brightness": clamped_b, "vivid": bool(vivid)}
-    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    return get_printer_profile_status(profile_dir)
+    """Persist print-time brightness/contrast/saturation/vivid compensation settings."""
+    return save_manual_print_settings(
+        tone_enabled=enabled,
+        brightness=brightness,
+        contrast=contrast,
+        saturation=saturation,
+        vivid=vivid,
+        profile_dir=profile_dir,
+    )
 
 
 def _prepare_print_image(image_path: Path, tone: Dict[str, Any]) -> tuple[Path, Optional[Path]]:
-    """Apply subtle glossy print tone boost to a temporary copy when enabled; keeps white paper white."""
+    """Apply glossy print tone tweaks to a temporary copy when enabled."""
     if not tone.get("enabled"):
         return image_path, None
     b = int(tone.get("brightness", 0))
+    c = int(tone.get("contrast", 0))
+    s = int(tone.get("saturation", 0))
     vivid = bool(tone.get("vivid", False))
-    if b == 0 and not vivid:
+    if b == 0 and c == 0 and s == 0 and not vivid:
         return image_path, None
 
     with Image.open(image_path) as im:
         out = im.convert("RGB")
         if b != 0:
-            # Epson Brightness +15 (~+12% mid/luminance lift) while keeping 255 white clipped cleanly at 255
-            factor = max(0.75, min(1.30, 1.0 + b * 0.008))
-            out = ImageEnhance.Brightness(out).enhance(factor)
-        if vivid:
-            out = ImageEnhance.Color(out).enhance(1.10)
+            factor_b = max(0.75, min(1.30, 1.0 + b * 0.008))
+            out = ImageEnhance.Brightness(out).enhance(factor_b)
+        if c != 0:
+            factor_c = max(0.75, min(1.30, 1.0 + c * 0.010))
+            out = ImageEnhance.Contrast(out).enhance(factor_c)
+        sat_factor = (1.10 if vivid else 1.0) + s * 0.012
+        sat_factor = max(0.0, min(1.60, sat_factor))
+        if abs(sat_factor - 1.0) > 1e-4:
+            out = ImageEnhance.Color(out).enhance(sat_factor)
 
         tmp_fd, tmp_name = tempfile.mkstemp(prefix="print_sheet_", suffix=".jpg")
         try:
@@ -344,25 +486,36 @@ def _prepare_print_image(image_path: Path, tone: Dict[str, Any]) -> tuple[Path, 
 
 
 def get_printer_profile_status(profile_dir: Optional[Path] = None) -> Dict[str, Any]:
-    """Return installed printers, active photo target, desktop mode, and saved profile status."""
+    """Return installed printers, target, manual driver/tone settings, and popup support."""
     devmode_path, meta_path = _profile_paths(profile_dir)
     info = list_printers()
     meta = _load_profile_meta(meta_path)
     has_saved = devmode_path.is_file() and devmode_path.stat().st_size > 220
-    target = select_target_printer(None, info, meta if has_saved else None)
+
+    preferred = meta.get("preferred_printer")
+    installed = list(info.get("printers") or [])
+    if preferred and (not installed or preferred in installed):
+        target = preferred
+    else:
+        target = select_target_printer(None, info, meta if has_saved else None)
+
     saved_matches = has_saved and bool(meta.get("printer") == target)
+    use_saved = bool(meta.get("use_saved_devmode", saved_matches)) and saved_matches
 
     return {
         "target_printer": target,
         "default_windows_printer": info.get("default"),
-        "printers": info.get("printers") or [],
+        "printers": installed,
         "has_saved_profile": saved_matches,
+        "use_saved_devmode": use_saved,
         "saved_printer": meta.get("printer") if has_saved else None,
         "saved_at": meta.get("saved_at") if has_saved else None,
         "summary": meta.get("summary") if has_saved else None,
         "can_configure_popup": is_interactive_desktop(),
         "desktop_name": get_desktop_name(),
-        "tone": _get_tone(meta, saved_matches),
+        "driver_prefs": _get_driver_prefs(meta),
+        "tone": _get_tone(meta, use_saved),
+        "options": PRINT_OPTION_CHOICES,
     }
 
 
@@ -370,10 +523,15 @@ def print_image_silently(
     image_path: Path,
     printer_name: Optional[str] = None,
     profile_dir: Optional[Path] = None,
+    media_size: Optional[str] = None,
+    media_type: Optional[str] = None,
+    quality: Optional[str] = None,
+    color: Optional[str] = None,
+    copies: Optional[int] = None,
 ) -> Dict[str, Any]:
     """
     Send the 300 DPI A4 sheet directly to the photo printer with zero popups.
-    Applies either the saved binary DEVMODE profile or an automatic A4 Glossy High profile.
+    Applies either the saved binary DEVMODE profile or the configured driver prefs + tone.
     """
     if not Path(image_path).is_file():
         raise FileNotFoundError(f"Sheet image not found: {image_path}")
@@ -381,15 +539,23 @@ def print_image_silently(
     devmode_path, meta_path = _profile_paths(profile_dir)
     info = list_printers()
     meta = _load_profile_meta(meta_path)
-    target = select_target_printer(printer_name, info, meta if devmode_path.is_file() else None)
+
+    requested = printer_name.strip() if (printer_name and printer_name.strip()) else meta.get("preferred_printer")
+    target = select_target_printer(requested, info, meta if devmode_path.is_file() else None)
     if not target:
         raise RuntimeError("No Windows printer is installed.")
 
-    use_saved = (
-        devmode_path.is_file()
-        and devmode_path.stat().st_size > 220
-        and (meta.get("printer") == target or not printer_name)
-    )
+    has_saved = devmode_path.is_file() and devmode_path.stat().st_size > 220 and meta.get("printer") == target
+    has_override = any(v is not None for v in (media_size, media_type, quality, color))
+    use_saved = has_saved and bool(meta.get("use_saved_devmode", True)) and not has_override
+
+    prefs = _get_driver_prefs(meta)
+    eff_size = (media_size or prefs["media_size"]).strip()
+    eff_media = (media_type or prefs["media_type"]).strip()
+    eff_qual = (quality or prefs["quality"]).strip()
+    eff_color = (color or prefs["color"]).strip()
+    eff_copies = max(1, min(20, int(copies if copies is not None else prefs["copies"])))
+
     tone = _get_tone(meta, use_saved)
     saved_devmode_arg = str(devmode_path.resolve()) if use_saved else ""
     actual_img, temp_cleanup = _prepare_print_image(Path(image_path), tone)
@@ -402,6 +568,11 @@ def print_image_silently(
         + f"\n$targetPrinter = '{_ps_quote(target)}'\n"
         + f"$targetJpg = '{_ps_quote(jpg_arg)}'\n"
         + f"$savedBin = '{_ps_quote(saved_devmode_arg)}'\n"
+        + f"$prefSize = '{_ps_quote(eff_size)}'\n"
+        + f"$prefMedia = '{_ps_quote(eff_media)}'\n"
+        + f"$prefQual = '{_ps_quote(eff_qual)}'\n"
+        + f"$prefColor = '{_ps_quote(eff_color)}'\n"
+        + f"$copies = {eff_copies}\n"
         + r"""
 $doc = New-Object System.Drawing.Printing.PrintDocument
 $doc.PrinterSettings.PrinterName = $targetPrinter
@@ -410,13 +581,13 @@ if (-not $doc.PrinterSettings.IsValid) {
 }
 
 $devBytes = $null
-$usedProfile = "auto_photo_baseline"
+$usedProfile = "manual_driver_prefs"
 if ($savedBin -and (Test-Path $savedBin)) {
     $devBytes = [System.IO.File]::ReadAllBytes($savedBin)
     $usedProfile = "saved_custom_profile"
 } else {
     try {
-        $devBytes = Get-PhotoBaselineDevMode $targetPrinter
+        $devBytes = Get-PhotoBaselineDevMode $targetPrinter $prefSize $prefMedia $prefQual $prefColor
     } catch {
         $devBytes = $null
         $usedProfile = "driver_default_a4"
@@ -436,6 +607,7 @@ if ($devBytes -ne $null -and $devBytes.Length -gt 220) {
     if ($paperA4) { $doc.DefaultPageSettings.PaperSize = $paperA4 }
 }
 
+$doc.PrinterSettings.Copies = [int16]$copies
 $doc.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins(0, 0, 0, 0)
 $img = [System.Drawing.Image]::FromFile($targetJpg)
 try {
@@ -477,7 +649,13 @@ try {
     else:
         payload = {"printer": target, "profile_mode": "saved_custom_profile" if use_saved else "auto_photo_baseline"}
     payload["success"] = True
-    payload["message"] = f"Sent directly to {payload['printer']} ({'Saved Custom Profile' if payload['profile_mode'] == 'saved_custom_profile' else 'A4 Glossy High'})!"
+    copies_note = f" × {eff_copies}" if eff_copies > 1 else ""
+    mode_label = (
+        "Saved Custom Profile"
+        if payload.get("profile_mode") == "saved_custom_profile"
+        else f"{eff_media.split(':')[-1]} / {eff_qual.split(':')[-1]}{copies_note}"
+    )
+    payload["message"] = f"Sent directly to {payload['printer']} ({mode_label})!"
     return payload
 
 
@@ -578,10 +756,12 @@ try {
         saved_meta = dict(meta)
         saved_meta.update({
             "printer": target,
+            "preferred_printer": target,
+            "use_saved_devmode": True,
             "saved_at": datetime.now(timezone.utc).isoformat(),
             "devmode_bytes": result.get("bytes"),
             "summary": result.get("summary") or {},
-            "tone": {"enabled": False, "brightness": 15, "vivid": True},
+            "tone": {"enabled": False, "brightness": 15, "contrast": 0, "saturation": 0, "vivid": True},
         })
         meta_path.write_text(json.dumps(saved_meta, indent=2), encoding="utf-8")
 

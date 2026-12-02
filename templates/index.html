@@ -1003,6 +1003,65 @@
       opacity: 0.45;
       cursor: not-allowed;
     }
+
+    .print-tweaks-panel {
+      display: none;
+      margin-top: 0.65rem;
+      padding-top: 0.65rem;
+      border-top: 1px dashed rgba(148, 163, 184, 0.28);
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .print-tweaks-panel.open {
+      display: flex;
+    }
+
+    .tweaks-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.45rem 0.6rem;
+    }
+
+    .tweak-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .tweak-field label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .tweak-field select,
+    .tweak-field input[type="number"] {
+      width: 100%;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      font-size: 0.74rem;
+      border-radius: 6px;
+      padding: 0.3rem 0.45rem;
+    }
+
+    .tweak-field input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan-accent);
+      cursor: pointer;
+    }
+
+    .tweaks-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem;
+      margin-top: 0.15rem;
+    }
   </style>
 </head>
 <body>
@@ -1271,26 +1330,71 @@
           </div>
           <div class="printer-profile-row">
             <select id="printerSelect" class="printer-select" title="Target photo printer"></select>
-            <button type="button" id="setupPrinterProfileBtn" class="btn-printer-setup">
-              ⚙️ Save Epson Settings (Once)
+            <button type="button" id="togglePrintTweaksBtn" class="btn-printer-setup" title="Tweak paper, quality, color, brightness & copies">
+              🎛️ Tweak Settings
             </button>
             <button type="button" id="browserPrintBtn" class="btn-printer-setup" disabled title="Open browser print dialog">
               🖨️ Dialog
             </button>
           </div>
-          <div class="printer-profile-row" style="margin-top: 0.45rem; gap: 0.65rem; font-size: 0.74rem; color: var(--text);">
-            <label style="display:flex; align-items:center; gap:0.35rem; cursor:pointer;">
-              <input type="checkbox" id="toneBoostEnabled" checked>
-              <span>Glossy Print Boost</span>
-            </label>
-            <label style="display:flex; align-items:center; gap:0.3rem;">
-              <span>Bright:</span>
-              <input type="number" id="toneBrightness" value="15" min="-25" max="25" step="1" style="width:3.2rem; background:rgba(30,41,59,0.9); color:var(--text); border:1px solid var(--card-border); border-radius:4px; padding:0.15rem 0.3rem; font-size:0.74rem;">
-            </label>
-            <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
-              <input type="checkbox" id="toneVivid" checked>
-              <span>Vivid</span>
-            </label>
+
+          <div id="printTweaksPanel" class="print-tweaks-panel">
+            <div class="tweaks-grid">
+              <div class="tweak-field">
+                <label for="mediaTypeSelect">Paper Type</label>
+                <select id="mediaTypeSelect"></select>
+              </div>
+              <div class="tweak-field">
+                <label for="qualitySelect">Print Quality</label>
+                <select id="qualitySelect"></select>
+              </div>
+              <div class="tweak-field">
+                <label for="colorSelect">Color Mode</label>
+                <select id="colorSelect"></select>
+              </div>
+              <div class="tweak-field">
+                <label for="mediaSizeSelect">Paper Size</label>
+                <select id="mediaSizeSelect"></select>
+              </div>
+              <div class="tweak-field">
+                <label for="copiesInput">Copies</label>
+                <input type="number" id="copiesInput" value="1" min="1" max="20" step="1">
+              </div>
+              <div class="tweak-field" style="justify-content: flex-end; gap: 0.35rem; padding-bottom: 0.15rem;">
+                <label style="color: var(--text); cursor: pointer; justify-content: flex-start; gap: 0.35rem;">
+                  <input type="checkbox" id="toneBoostEnabled" checked>
+                  <span>Glossy Print Boost</span>
+                </label>
+                <label style="color: var(--text); cursor: pointer; justify-content: flex-start; gap: 0.35rem;">
+                  <input type="checkbox" id="toneVivid" checked>
+                  <span>Vivid Color Boost</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="tweaks-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+              <div class="tweak-field">
+                <label for="toneBrightness"><span>Bright</span><span id="toneBrightnessVal">+15</span></label>
+                <input type="range" id="toneBrightness" value="15" min="-25" max="25" step="1">
+              </div>
+              <div class="tweak-field">
+                <label for="toneContrast"><span>Contrast</span><span id="toneContrastVal">0</span></label>
+                <input type="range" id="toneContrast" value="0" min="-25" max="25" step="1">
+              </div>
+              <div class="tweak-field">
+                <label for="toneSaturation"><span>Saturation</span><span id="toneSaturationVal">0</span></label>
+                <input type="range" id="toneSaturation" value="0" min="-25" max="25" step="1">
+              </div>
+            </div>
+
+            <div class="tweaks-footer">
+              <button type="button" id="resetPrintSettingsBtn" class="btn-printer-setup">
+                ↺ Reset Glossy Defaults
+              </button>
+              <button type="button" id="setupPrinterProfileBtn" class="btn-printer-setup">
+                ⚙️ Native Epson Dialog
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1346,10 +1450,23 @@
     const clearSheetBtn = document.getElementById('clearSheetBtn');
     const printerSelect = document.getElementById('printerSelect');
     const printerProfileStatus = document.getElementById('printerProfileStatus');
+    const togglePrintTweaksBtn = document.getElementById('togglePrintTweaksBtn');
+    const printTweaksPanel = document.getElementById('printTweaksPanel');
+    const mediaTypeSelect = document.getElementById('mediaTypeSelect');
+    const qualitySelect = document.getElementById('qualitySelect');
+    const colorSelect = document.getElementById('colorSelect');
+    const mediaSizeSelect = document.getElementById('mediaSizeSelect');
+    const copiesInput = document.getElementById('copiesInput');
     const setupPrinterProfileBtn = document.getElementById('setupPrinterProfileBtn');
+    const resetPrintSettingsBtn = document.getElementById('resetPrintSettingsBtn');
     const browserPrintBtn = document.getElementById('browserPrintBtn');
     const toneBoostEnabled = document.getElementById('toneBoostEnabled');
     const toneBrightness = document.getElementById('toneBrightness');
+    const toneBrightnessVal = document.getElementById('toneBrightnessVal');
+    const toneContrast = document.getElementById('toneContrast');
+    const toneContrastVal = document.getElementById('toneContrastVal');
+    const toneSaturation = document.getElementById('toneSaturation');
+    const toneSaturationVal = document.getElementById('toneSaturationVal');
     const toneVivid = document.getElementById('toneVivid');
 
     let selectedFile = null;
@@ -1895,47 +2012,127 @@
       const canPopup = info.can_configure_popup !== false;
       setupPrinterProfileBtn.disabled = !canPopup;
       if (!canPopup) {
-        setupPrinterProfileBtn.innerHTML = '🔒 Desktop Popup (Use start_app.bat)';
-        setupPrinterProfileBtn.title = `Server started on non-interactive desktop (${info.desktop_name}). Double-click start_app.bat to enable this popup button.`;
+        setupPrinterProfileBtn.innerHTML = '🔒 Native Dialog (Use start_app.bat)';
+        setupPrinterProfileBtn.title = `Server started on non-interactive desktop (${info.desktop_name}). Double-click start_app.bat to open Windows printer Properties.`;
       } else {
-        setupPrinterProfileBtn.innerHTML = '⚙️ Save Epson Settings (Once)';
-        setupPrinterProfileBtn.title = 'Open native printer Properties once to lock Vivid & Brightness';
+        setupPrinterProfileBtn.innerHTML = '⚙️ Native Epson Dialog';
+        setupPrinterProfileBtn.title = 'Open native printer Properties once to lock exact driver DEVMODE';
       }
 
+      const populateSelect = (sel, choices, selectedVal) => {
+        if (!choices || !choices.length) return;
+        sel.innerHTML = '';
+        choices.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.value;
+          opt.textContent = c.label;
+          sel.appendChild(opt);
+        });
+        if (selectedVal) sel.value = selectedVal;
+      };
+
+      const opts = info.options || {};
+      const prefs = info.driver_prefs || {};
+      populateSelect(mediaSizeSelect, opts.media_size, prefs.media_size);
+      populateSelect(mediaTypeSelect, opts.media_type, prefs.media_type);
+      populateSelect(qualitySelect, opts.quality, prefs.quality);
+      populateSelect(colorSelect, opts.color, prefs.color);
+      if (prefs.copies) copiesInput.value = prefs.copies;
+
+      const fmtSigned = v => (v > 0 ? `+${v}` : String(v));
       if (info.tone) {
         toneBoostEnabled.checked = !!info.tone.enabled;
-        toneBrightness.value = Number.isFinite(info.tone.brightness) ? info.tone.brightness : 15;
+        const b = Number.isFinite(info.tone.brightness) ? info.tone.brightness : 15;
+        const c = Number.isFinite(info.tone.contrast) ? info.tone.contrast : 0;
+        const s = Number.isFinite(info.tone.saturation) ? info.tone.saturation : 0;
+        toneBrightness.value = b;
+        toneContrast.value = c;
+        toneSaturation.value = s;
+        toneBrightnessVal.textContent = fmtSigned(b);
+        toneContrastVal.textContent = fmtSigned(c);
+        toneSaturationVal.textContent = fmtSigned(s);
         toneVivid.checked = !!info.tone.vivid;
       }
 
-      if (info.has_saved_profile && info.saved_printer === printerSelect.value) {
-        printerProfileStatus.innerHTML = `<span style="color: var(--success); font-weight: 600;">✅ Custom Profile Locked (${escapeHtml(info.saved_printer)})</span> • Saved Brightness / Vivid / Paper ready for 1-click printing.`;
+      const toneDisabled = !toneBoostEnabled.checked;
+      [toneBrightness, toneContrast, toneSaturation, toneVivid].forEach(el => {
+        el.disabled = toneDisabled;
+      });
+
+      const selectedLabel = (sel) => (sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '');
+      const copiesTxt = parseInt(copiesInput.value || '1', 10) > 1 ? ` • ${copiesInput.value} copies` : '';
+      if (info.use_saved_devmode && info.saved_printer === printerSelect.value) {
+        printerProfileStatus.innerHTML = `<span style="color: var(--success); font-weight: 600;">✅ Custom Epson Profile (${escapeHtml(info.saved_printer)})</span>${copiesTxt} • Paper & Vivid/Brightness locked.`;
       } else {
-        const toneNote = toneBoostEnabled.checked
-          ? ` • Print Boost: Bright +${toneBrightness.value}${toneVivid.checked ? ' + Vivid' : ''}`
-          : '';
-        printerProfileStatus.innerHTML = `<span style="color: var(--cyan-accent); font-weight: 600;">⚡ Auto Photo Mode:</span> A4 • Photo Paper Glossy • High Quality${toneNote}.`;
+        const toneParts = [];
+        if (toneBoostEnabled.checked) {
+          if (parseInt(toneBrightness.value, 10) !== 0) toneParts.push(`Bright ${fmtSigned(parseInt(toneBrightness.value, 10))}`);
+          if (parseInt(toneContrast.value, 10) !== 0) toneParts.push(`Contrast ${fmtSigned(parseInt(toneContrast.value, 10))}`);
+          if (parseInt(toneSaturation.value, 10) !== 0) toneParts.push(`Sat ${fmtSigned(parseInt(toneSaturation.value, 10))}`);
+          if (toneVivid.checked) toneParts.push('Vivid');
+        }
+        const toneSuffix = toneParts.length ? ` • ${toneParts.join(', ')}` : '';
+        printerProfileStatus.innerHTML = `<span style="color: var(--cyan-accent); font-weight: 600;">⚡ Active:</span> ${escapeHtml(selectedLabel(mediaSizeSelect))} • ${escapeHtml(selectedLabel(mediaTypeSelect))} • ${escapeHtml(selectedLabel(qualitySelect))} • ${escapeHtml(selectedLabel(colorSelect))}${copiesTxt}${toneSuffix}`;
       }
     }
 
-    async function savePrintTone() {
+    togglePrintTweaksBtn.addEventListener('click', () => {
+      const open = printTweaksPanel.classList.toggle('open');
+      togglePrintTweaksBtn.textContent = open ? '🎛️ Hide Settings' : '🎛️ Tweak Settings';
+    });
+
+    async function saveManualPrintSettings() {
       try {
         const fd = new FormData();
-        fd.append('enabled', toneBoostEnabled.checked ? 'true' : 'false');
+        if (printerSelect.value) fd.append('printer', printerSelect.value);
+        if (mediaSizeSelect.value) fd.append('media_size', mediaSizeSelect.value);
+        if (mediaTypeSelect.value) fd.append('media_type', mediaTypeSelect.value);
+        if (qualitySelect.value) fd.append('quality', qualitySelect.value);
+        if (colorSelect.value) fd.append('color', colorSelect.value);
+        fd.append('copies', String(Math.max(1, Math.min(20, parseInt(copiesInput.value || '1', 10)))));
+        fd.append('tone_enabled', toneBoostEnabled.checked ? 'true' : 'false');
         fd.append('brightness', String(parseInt(toneBrightness.value || '0', 10)));
+        fd.append('contrast', String(parseInt(toneContrast.value || '0', 10)));
+        fd.append('saturation', String(parseInt(toneSaturation.value || '0', 10)));
         fd.append('vivid', toneVivid.checked ? 'true' : 'false');
-        const res = await fetch('/sheet/printer-profile/tone', { method: 'POST', body: fd });
+        const res = await fetch('/sheet/printer-profile/settings', { method: 'POST', body: fd });
         if (res.ok) {
           const info = await res.json();
           renderPrinterProfile(info);
         }
       } catch (e) {
-        console.error('Failed to save print tone:', e);
+        console.error('Failed to save print settings:', e);
       }
     }
 
-    [toneBoostEnabled, toneBrightness, toneVivid].forEach(el => {
-      el.addEventListener('change', savePrintTone);
+    [toneBrightness, toneContrast, toneSaturation].forEach(slider => {
+      slider.addEventListener('input', () => {
+        const fmt = v => (v > 0 ? `+${v}` : String(v));
+        toneBrightnessVal.textContent = fmt(parseInt(toneBrightness.value, 10));
+        toneContrastVal.textContent = fmt(parseInt(toneContrast.value, 10));
+        toneSaturationVal.textContent = fmt(parseInt(toneSaturation.value, 10));
+      });
+    });
+
+    [
+      printerSelect, mediaTypeSelect, qualitySelect, colorSelect, mediaSizeSelect,
+      copiesInput, toneBoostEnabled, toneBrightness, toneContrast, toneSaturation, toneVivid
+    ].forEach(el => {
+      el.addEventListener('change', saveManualPrintSettings);
+    });
+
+    resetPrintSettingsBtn.addEventListener('click', async () => {
+      hideNotifications();
+      try {
+        const res = await fetch('/sheet/printer-profile/reset', { method: 'POST' });
+        if (res.ok) {
+          const info = await res.json();
+          renderPrinterProfile(info);
+          showSuccess('Print settings reset to A4 • Photo Paper Glossy • High Quality • Bright +15 • Vivid.');
+        }
+      } catch (e) {
+        showError('Failed to reset print settings.');
+      }
     });
 
     async function loadPrinterProfile() {
