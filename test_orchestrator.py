@@ -3,11 +3,44 @@ from unittest.mock import MagicMock, patch
 from pathlib import Path
 from PIL import Image
 
-from orchestrator import process
+from orchestrator import process, _ensure_min_resolution, _studio_enhance_qwen
 from pipeline.face_detect import FaceAnalysis
 
 
 class OrchestratorStudioModeTests(unittest.TestCase):
+    def test_ensure_min_resolution_upscales_small_images(self):
+        tiny = Image.new("RGB", (206, 258))
+        upscaled = _ensure_min_resolution(tiny, min_long_side=900)
+        self.assertEqual(max(upscaled.size), 900)
+        self.assertGreater(upscaled.size[0], 206)
+
+        large = Image.new("RGB", (800, 1000))
+        unchanged = _ensure_min_resolution(large, min_long_side=900)
+        self.assertIs(unchanged, large)
+
+    @patch("requests.get")
+    @patch("fal_client.subscribe")
+    @patch("fal_client.upload_image")
+    def test_qwen_upscales_tiny_input_before_upload(self, mock_upload, mock_subscribe, mock_get):
+        import io
+        mock_upload.return_value = "https://fal.media/mock.jpg"
+        mock_subscribe.return_value = {"images": [{"url": "https://fal.media/out.jpg"}]}
+
+        buf = io.BytesIO()
+        Image.new("RGB", (704, 896), (24, 104, 183)).save(buf, format="JPEG")
+        mock_resp = MagicMock()
+        mock_resp.content = buf.getvalue()
+        mock_get.return_value = mock_resp
+
+        tiny = Image.new("RGB", (206, 258))
+        out = _studio_enhance_qwen(tiny, bg="blue")
+
+        uploaded_img = mock_upload.call_args[0][0]
+        self.assertEqual(max(uploaded_img.size), 900)
+        args = mock_subscribe.call_args[1]["arguments"]
+        self.assertEqual(args["guidance_scale"], 5.2)
+        self.assertIn("paper borders", args["prompt"])
+        self.assertEqual(out.size, (704, 896))
     def setUp(self):
         self.test_img_path = Path("work/test_input.jpg")
         self.output_path = Path("work/test_output.jpg")

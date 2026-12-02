@@ -27,6 +27,7 @@ from pipeline.step12_tile          import tile
 from pipeline.sheet_packer         import PASSPORT_W, PASSPORT_H, STAMP_W, STAMP_H
 
 MAX_INPUT_LONG_SIDE = 1000
+MIN_STUDIO_LONG_SIDE = 900
 
 
 def _cap_resolution(
@@ -45,6 +46,22 @@ def _cap_resolution(
     return image.resize((new_w, new_h), Image.Resampling.LANCZOS)
 
 
+def _ensure_min_resolution(
+    image: Image.Image,
+    min_long_side: int = MIN_STUDIO_LONG_SIDE,
+) -> Image.Image:
+    """Upscale tiny inputs before AI studio editing so diffusion models render crisp detail."""
+    w, h = image.size
+    long_side = max(w, h)
+    if long_side >= min_long_side:
+        return image
+    scale = min_long_side / long_side
+    new_w = max(1, round(w * scale))
+    new_h = max(1, round(h * scale))
+    print(f"[orchestrator] Upscaled tiny studio input {w}x{h} -> {new_w}x{new_h}")
+    return image.resize((new_w, new_h), Image.Resampling.LANCZOS)
+
+
 def _studio_enhance_qwen(
     image: Image.Image,
     bg: str = "blue",
@@ -57,14 +74,17 @@ def _studio_enhance_qwen(
     import requests
     import fal_client
 
-    image_url = fal_client.upload_image(image)
+    # Ensure small scanned thumbnails are upscaled before sending to Qwen,
+    # otherwise Qwen renders at ~192px and can skip editing already-blue scans.
+    studio_input = _ensure_min_resolution(image, min_long_side=MIN_STUDIO_LONG_SIDE)
+    image_url = fal_client.upload_image(studio_input)
     bg_desc = (
-        "pristine flat solid studio blue background RGB(24, 104, 183) with zero gradients or vignettes"
+        "pristine flat solid bright studio blue background RGB(24, 104, 183) with zero gradients or vignettes"
         if bg == "blue"
         else "pristine flat solid clean studio white background RGB(255, 255, 255) with zero gradients"
     )
     prompt = (
-        "An official high-resolution studio passport photo of this exact person. "
+        "Replace any scanned photo frame, paper borders, haze, dust, noise, and original backdrop with a clean high-resolution digital studio passport photograph of this exact person. "
         "Strictly maintain the exact same person, exact age, facial structure, natural skin tone, eye shape, and eye color. "
         "Faithfully preserve all existing clothing, headwear, jewelry, or piercings exactly as in the photo without adding or removing any features. "
         f"Clean even professional studio lighting, sharp clear details, {bg_desc}, "
@@ -78,7 +98,7 @@ def _studio_enhance_qwen(
                 "prompt": prompt,
                 "image_urls": [image_url],
                 "num_inference_steps": 28,
-                "guidance_scale": 4.5,
+                "guidance_scale": 5.2,
             },
         ),
         (
