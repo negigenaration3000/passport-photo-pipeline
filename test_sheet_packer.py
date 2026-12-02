@@ -156,6 +156,26 @@ class TestSheetEndpoints(unittest.TestCase):
             self.assertEqual(prev_resp.status_code, 200)
             self.assertEqual(prev_resp.headers["content-type"], "image/jpeg")
 
+            # Check 1:1 A4 browser print view
+            pv_resp = self.client.get("/sheet/print-view")
+            self.assertEqual(pv_resp.status_code, 200)
+            self.assertIn("210mm", pv_resp.text)
+            self.assertIn("297mm", pv_resp.text)
+
+            # Check direct /sheet/print calls PrintDocument cleanly and checks errors
+            with patch("server.subprocess.run") as mock_run:
+                mock_run.return_value.returncode = 0
+                mock_run.return_value.stdout = "EPSON L3110 Series\n"
+                pr_resp = self.client.post("/sheet/print", data={"printer": "EPSON L3110 Series"})
+                self.assertEqual(pr_resp.status_code, 200)
+                self.assertTrue(pr_resp.json()["success"])
+                self.assertEqual(pr_resp.json()["printer"], "EPSON L3110 Series")
+
+                mock_run.return_value.returncode = 1
+                mock_run.return_value.stderr = "Invalid printer"
+                fail_resp = self.client.post("/sheet/print")
+                self.assertEqual(fail_resp.status_code, 500)
+
             batch_id = CURRENT_SHEET[0]["id"]
             rem_resp = self.client.post("/sheet/remove", data={"batch_id": batch_id})
             self.assertEqual(rem_resp.status_code, 200)

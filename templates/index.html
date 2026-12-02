@@ -1788,27 +1788,60 @@
       }
     });
 
-    // ── One-Click Print ───────────────────────────────────────────
-    oneClickPrintBtn.addEventListener('click', async () => {
+    // ── One-Click Print (Exact 1:1 210x297mm Browser Print Dialog) ─
+    oneClickPrintBtn.addEventListener('click', () => {
       hideNotifications();
       const originalText = oneClickPrintBtn.innerHTML;
-      oneClickPrintBtn.innerHTML = '🖨️ Sending to printer...';
+      oneClickPrintBtn.innerHTML = '🖨️ Preparing A4 print...';
       oneClickPrintBtn.disabled = true;
 
-      try {
-        const res = await fetch('/sheet/print', { method: 'POST' });
-        if (!res.ok) {
-          const errData = await res.json();
-          throw new Error(errData.detail || 'Printing command failed.');
+      // Remove any previous hidden print frame
+      const oldFrame = document.getElementById('a4PrintFrame');
+      if (oldFrame) oldFrame.remove();
+
+      const iframe = document.createElement('iframe');
+      iframe.id = 'a4PrintFrame';
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      iframe.src = `/sheet/print-view?t=${Date.now()}`;
+
+      iframe.onload = () => {
+        const win = iframe.contentWindow;
+        const img = win.document.getElementById('printSheetImg');
+        const triggerPrint = () => {
+          oneClickPrintBtn.innerHTML = originalText;
+          oneClickPrintBtn.disabled = false;
+          try {
+            win.focus();
+            win.print();
+          } catch (err) {
+            showError('Browser print dialog could not open: ' + (err.message || err));
+          }
+        };
+
+        if (img && !img.complete) {
+          img.onload = triggerPrint;
+          img.onerror = () => {
+            oneClickPrintBtn.innerHTML = originalText;
+            oneClickPrintBtn.disabled = false;
+            showError('Failed to load A4 sheet image for printing.');
+          };
+        } else {
+          triggerPrint();
         }
-        const data = await res.json();
-        showSuccess(data.message || 'A4 sheet sent directly to default printer!');
-      } catch (err) {
-        showError(err.message || 'Could not print A4 sheet.');
-      } finally {
+      };
+
+      iframe.onerror = () => {
         oneClickPrintBtn.innerHTML = originalText;
         oneClickPrintBtn.disabled = false;
-      }
+        showError('Could not load print preview frame.');
+      };
+
+      document.body.appendChild(iframe);
     });
 
     // ── Sheet Preview Click (open high-res in new tab) ─────────────

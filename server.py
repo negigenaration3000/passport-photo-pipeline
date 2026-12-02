@@ -347,19 +347,110 @@ def download_sheet_pdf():
     )
 
 
-@app.post("/sheet/print")
-def print_sheet():
-    """One-click silent print to default Windows photo printer."""
-    if not SHEET_OUTPUT_PDF.is_file() and not SHEET_OUTPUT_JPG.is_file():
-        raise HTTPException(status_code=400, detail="No A4 sheet generated yet to print")
+@app.get("/sheet/print-view", response_class=HTMLResponse)
+def get_sheet_print_view():
+    """Return an exact 1:1 210x297mm A4 HTML page optimized for browser window.print()."""
+    if not SHEET_OUTPUT_JPG.is_file():
+        raise HTTPException(status_code=404, detail="No A4 sheet generated yet")
+    html = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Print A4 Passport Sheet</title>
+  <style>
+    @page { size: 210mm 297mm; margin: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 210mm;
+      height: 297mm;
+      background: #ffffff;
+      overflow: hidden;
+    }
+    img {
+      display: block;
+      width: 210mm;
+      height: 297mm;
+      object-fit: contain;
+    }
+  </style>
+</head>
+<body>
+  <img id="printSheetImg" src="/sheet/preview" alt="A4 Passport Sheet">
+</body>
+</html>"""
+    return HTMLResponse(content=html, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
-    target_file = str(SHEET_OUTPUT_PDF if SHEET_OUTPUT_PDF.is_file() else SHEET_OUTPUT_JPG)
-    cmd = [
-        "powershell", "-NoProfile", "-Command",
-        f"Start-Process -FilePath '{target_file}' -Verb Print"
-    ]
+
+@app.get("/sheet/printers")
+def list_printers():
+    """List installed Windows printers and the current default printer."""
+    ps_script = (
+        "Add-Type -AssemblyName System.Drawing; "
+        "$doc = New-Object System.Drawing.Printing.PrintDocument; "
+        "$def = $doc.PrinterSettings.PrinterName; "
+        "$all = @([System.Drawing.Printing.PrinterSettings]::InstalledPrinters); "
+        "@{ default = $def; printers = $all } | ConvertTo-Json -Compress"
+    )
     try:
-        subprocess.Popen(cmd)
-        return {"success": True, "message": "A4 sheet sent directly to printer!"}
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_script],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        if res.returncode != 0:
+            return {"default": None, "printers": []}
+        return json.loads(res.stdout.strip() or "{}")
+    except Exception:
+        return {"default": None, "printers": []}
+
+
+@app.post("/sheet/print")
+def print_sheet(printer: Optional[str] = Form(None)):
+    """
+    Direct Windows A4 print via .NET System.Drawing.Printing.PrintDocument.
+    Replaces shell '-Verb Print' on PDFs, which fails when no Acrobat Print verb is registered.
+    """
+    if not SHEET_OUTPUT_JPG.is_file():
+        raise HTTPException(status_code=400, detail="No A4 sheet image generated yet to print")
+
+    target_jpg = str(SHEET_OUTPUT_JPG.resolve()).replace("'", "''")
+    printer_clause = ""
+    if printer and printer.strip():
+        safe_printer = printer.strip().replace("'", "''")
+        printer_clause = f"$doc.PrinterSettings.PrinterName = '{safe_printer}'; "
+
+    ps_script = (
+        "Add-Type -AssemblyName System.Drawing; "
+        f"$img = [System.Drawing.Image]::FromFile('{target_jpg}'); "
+        "$doc = New-Object System.Drawing.Printing.PrintDocument; "
+        + printer_clause +
+        "if (-not $doc.PrinterSettings.IsValid) { throw ('Invalid printer: ' + $doc.PrinterSettings.PrinterName) }; "
+        "$doc.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins(0, 0, 0, 0); "
+        "$paperA4 = $doc.PrinterSettings.PaperSizes | Where-Object { $_.Kind -eq [System.Drawing.Printing.PaperKind]::A4 } | Select-Object -First 1; "
+        "if ($paperA4) { $doc.DefaultPageSettings.PaperSize = $paperA4 }; "
+        "$doc.add_PrintPage({ param($s, $e) "
+        "$bounds = $e.PageBounds; "
+        "$e.Graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic; "
+        "$e.Graphics.DrawImage($img, 0, 0, $bounds.Width, $bounds.Height); "
+        "$e.HasMorePages = $false }); "
+        "$doc.Print(); "
+        "$img.Dispose(); "
+        "Write-Output $doc.PrinterSettings.PrinterName"
+    )
+    try:
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_script],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if res.returncode != 0:
+            err_detail = (res.stderr or res.stdout or "Unknown print error").strip()
+            raise HTTPException(status_code=500, detail=f"Print failed: {err_detail}")
+        used_printer = (res.stdout or "default printer").strip().splitlines()[-1]
+        return {"success": True, "printer": used_printer, "message": f"A4 sheet sent to {used_printer}!"}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Print command failed: {e}")
