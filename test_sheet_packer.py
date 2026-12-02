@@ -1,6 +1,6 @@
 """
-Unit tests for A4 Sheet DP Guillotine Packing Engine (1.5x2.0 in Passport & 20x25mm Stamp)
-and Sheet API Endpoints
+Unit tests for A4 Sheet DP Guillotine Packing Engine (1.44x1.92 in Passport & 0.70x0.93 in Stamp)
+with healthy 5mm A4 border and Sheet API Endpoints.
 """
 
 import io
@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from pipeline.sheet_packer import (
     A4_W_PX,
     A4_H_PX,
+    MARGIN_PX,
     PASSPORT_W,
     PASSPORT_H,
     STAMP_W,
@@ -30,8 +31,10 @@ class TestSheetPacker(unittest.TestCase):
     def setUp(self):
         CURRENT_SHEET.clear()
 
-    def test_passport_dimensions_1_5_by_2_in(self):
-        self.assertEqual((PASSPORT_W, PASSPORT_H), (450, 600))
+    def test_dimensions_and_healthy_border(self):
+        self.assertEqual((PASSPORT_W, PASSPORT_H), (432, 576))  # 1.44x1.92 in @ 300 DPI
+        self.assertEqual((STAMP_W, STAMP_H), (210, 280))        # 0.70x0.93 in @ 300 DPI
+        self.assertGreaterEqual(MARGIN_PX, 59)                  # >= 5.0mm safe border
 
     def test_calculate_capacity_empty(self):
         cap = calculate_capacity([])
@@ -42,37 +45,37 @@ class TestSheetPacker(unittest.TestCase):
         self.assertEqual(cap["remaining_pp_slots"], MAX_PASSPORT_ONLY)
         self.assertEqual(cap["remaining_st_slots"], MAX_STAMP_ONLY)
         self.assertEqual(MAX_PASSPORT_ONLY, 29)
-        self.assertEqual(MAX_STAMP_ONLY, 112)
+        self.assertEqual(MAX_STAMP_ONLY, 120)
         self.assertEqual(cap["occupancy_pct"], 0.0)
 
-    def test_4_passport_rotates_to_save_half_inch(self):
+    def test_4_passport_rotates_to_save_paper(self):
         cap = calculate_capacity([{"passport_count": 4, "stamp_count": 0}])
         self.assertTrue(cap["fits"])
-        self.assertEqual(cap["used_height_px"], PASSPORT_W)  # 450 px (1.5" tall instead of 2.0")
+        self.assertEqual(cap["used_height_px"], PASSPORT_W)  # 432 px (1.44" tall instead of 1.92")
         self.assertGreaterEqual(cap["saved_height_mm"], 12.0)
         self.assertIn("4 PP rot", cap["layout_summary"])
 
     def test_5_passport_stays_upright_single_row(self):
         cap = calculate_capacity([{"passport_count": 5, "stamp_count": 0}])
         self.assertTrue(cap["fits"])
-        self.assertEqual(cap["used_height_px"], PASSPORT_H)  # 600 px (5 upright in 1 row)
+        self.assertEqual(cap["used_height_px"], PASSPORT_H)  # 576 px (5 upright in 1 row)
         self.assertEqual(cap["saved_height_mm"], 0.0)
         self.assertIn("5 PP up", cap["layout_summary"])
 
     def test_6_passport_saves_height_with_two_rotated_rows(self):
         cap = calculate_capacity([{"passport_count": 6, "stamp_count": 0}])
         self.assertTrue(cap["fits"])
-        self.assertGreaterEqual(cap["saved_height_mm"], 25.0)
+        self.assertGreaterEqual(cap["saved_height_mm"], 24.0)
         _, _, plan = solve_optimal_layout(6, 0)
         self.assertEqual(len(plan), 2)
         self.assertTrue(all(b.pp_rotated for b in plan))
 
     def test_mixed_4_pp_and_4_stamp_share_single_row(self):
-        # 4 PP upright (600px high) + 4 ST upright (2x2 = 600px <= 600px) fit on ONE shelf!
+        # 4 PP upright (576px high) + 4 ST upright (2x2 = 280+16+280 = 576px) fit on ONE shelf!
         cap = calculate_capacity([{"passport_count": 4, "stamp_count": 4}])
         self.assertTrue(cap["fits"])
         self.assertEqual(cap["used_height_px"], PASSPORT_H)
-        self.assertGreaterEqual(cap["saved_height_mm"], 25.0)
+        self.assertGreaterEqual(cap["saved_height_mm"], 24.0)
 
     def test_can_add_batch_rejection(self):
         batches = [{"passport_count": MAX_PASSPORT_ONLY, "stamp_count": 0}]
@@ -132,7 +135,7 @@ class TestSheetEndpoints(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             data = resp.json()
             self.assertTrue(data["success"])
-            self.assertGreater(data["state"]["capacity"]["saved_height_mm"], 24.0)
+            self.assertGreater(data["state"]["capacity"]["saved_height_mm"], 23.0)
             self.assertEqual(len(CURRENT_SHEET), 1)
             self.assertEqual(CURRENT_SHEET[0]["label"], "Customer A")
 

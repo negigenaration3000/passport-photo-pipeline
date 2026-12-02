@@ -20,18 +20,18 @@ DPI = getattr(settings, "DPI", 300)
 A4_W_PX = int(210 * DPI / 25.4)  # 2480 px
 A4_H_PX = int(297 * DPI / 25.4)  # 3507 px
 
-MARGIN_PX = 20  # ~1.7mm printable safe margin (allows 4x 2.0" landscape across 210mm)
-GAP_PX = 10     # ~0.85mm guillotine cut gap
+MARGIN_PX = 59  # 5.0mm healthy printable safe border on all edges
+GAP_PX = 16     # 1.35mm clean guillotine cut gap
 
-USABLE_W = A4_W_PX - 2 * MARGIN_PX  # 2440 px
-USABLE_H = A4_H_PX - 2 * MARGIN_PX  # 3467 px
+USABLE_W = A4_W_PX - 2 * MARGIN_PX  # 2362 px
+USABLE_H = A4_H_PX - 2 * MARGIN_PX  # 3389 px
 
-# Target Photo Dimensions at 300 DPI
-PASSPORT_W = getattr(settings, "PASSPORT_W_PX", 450)  # 450 px (1.5 in / 38.1mm)
-PASSPORT_H = getattr(settings, "PASSPORT_H_PX", 600)  # 600 px (2.0 in / 50.8mm)
+# Target Photo Dimensions at 300 DPI (3:4 ratio tuned for 5mm A4 border + 4-across rotated)
+PASSPORT_W = getattr(settings, "PASSPORT_W_PX", 432)  # 432 px (1.44 in / 36.6mm)
+PASSPORT_H = getattr(settings, "PASSPORT_H_PX", 576)  # 576 px (1.92 in / 48.8mm)
 
-STAMP_W = int(20 * DPI / 25.4)     # 236 px (20mm)
-STAMP_H = int(25 * DPI / 25.4)     # 295 px (25mm)
+STAMP_W = 210     # 210 px (0.70 in / 17.8mm)
+STAMP_H = 280     # 280 px (0.93 in / 23.7mm) -> 2*280 + 16 = 576 exact match!
 
 # Standard upright row geometry (used for baseline comparison)
 PASSPORT_PER_ROW = (USABLE_W + GAP_PX) // (PASSPORT_W + GAP_PX)  # 5 cols

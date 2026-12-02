@@ -1116,12 +1116,12 @@
               <!-- Passport Count -->
               <div class="counter-card">
                 <div>
-                  <div class="counter-label">Passport (1.5×2.0 in)</div>
-                  <div class="counter-hint">38.1 × 50.8 mm studio standard</div>
+                  <div class="counter-label">Passport (1.44×1.92 in)</div>
+                  <div class="counter-hint">36.6 × 48.8 mm (5mm safe border)</div>
                 </div>
                 <div class="stepper">
                   <button type="button" class="stepper-btn" onclick="stepCount('passportCount', -1)">−</button>
-                  <input type="number" id="passportCount" class="stepper-input" value="4" min="0" max="30">
+                  <input type="number" id="passportCount" class="stepper-input" value="4" min="0" max="29">
                   <button type="button" class="stepper-btn" onclick="stepCount('passportCount', 1)">+</button>
                 </div>
               </div>
@@ -1129,12 +1129,12 @@
               <!-- Stamp Count -->
               <div class="counter-card">
                 <div>
-                  <div class="counter-label">Stamp (20×25mm)</div>
-                  <div class="counter-hint">Application miniature</div>
+                  <div class="counter-label">Stamp (0.70×0.93 in)</div>
+                  <div class="counter-hint">17.8 × 23.7 mm miniature</div>
                 </div>
                 <div class="stepper">
                   <button type="button" class="stepper-btn" onclick="stepCount('stampCount', -1)">−</button>
-                  <input type="number" id="stampCount" class="stepper-input" value="0" min="0" max="90">
+                  <input type="number" id="stampCount" class="stepper-input" value="0" min="0" max="120">
                   <button type="button" class="stepper-btn" onclick="stepCount('stampCount', 1)">+</button>
                 </div>
               </div>
@@ -1176,7 +1176,7 @@
             <div id="capacityBar" class="capacity-bar"></div>
           </div>
           <div id="capacityDetailText" class="capacity-detail">
-            Empty sheet. Maximum space: up to 29 Passport or 112 Stamp copies.
+            Empty sheet. Maximum space: up to 29 Passport or 120 Stamp copies.
           </div>
         </div>
 
@@ -1570,8 +1570,8 @@
       hideNotifications();
 
       const label = prompt('Customer Name / Label:', `Person ${personCounter}`) || `Person ${personCounter}`;
-      const ppStr = prompt('Number of Passport copies (1.5x2.0 in):', '4');
-      const stStr = prompt('Number of Stamp copies (20x25mm):', '0');
+      const ppStr = prompt('Number of Passport copies (1.44x1.92 in):', '4');
+      const stStr = prompt('Number of Stamp copies (0.70x0.93 in):', '0');
 
       const ppCount = parseInt(ppStr || '0', 10);
       const stCount = parseInt(stStr || '0', 10);
