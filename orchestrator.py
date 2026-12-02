@@ -163,8 +163,8 @@ def crop_both_sizes(
     bg_color: tuple = settings.BG_BLUE,
 ) -> tuple[Image.Image, Image.Image]:
     """
-    Given an aligned or processed portrait, crop to both Passport (35x45mm)
-    and Stamp (20x25mm) ICAO specifications at 300 DPI.
+    Given an aligned or processed portrait, crop to both Passport (1.5x2.0 in)
+    and Stamp (20x25mm) specifications at 300 DPI.
     """
     if face is None:
         face = analyse(np.array(image))
@@ -270,7 +270,7 @@ def process(
         report(25, "[2/3] Executing ComfyUI (BiRefNet + InstantID + Studio Relight)...")
         studio_img = client.generate(temp_input, bg=bg, on_progress=on_progress)
 
-        report(85, "[3/3] Framing & cropping to ICAO spec (35x45mm @ 300 DPI)...")
+        report(85, "[3/3] Framing & cropping to spec (1.5x2.0 in @ 300 DPI)...")
         face = analyse(np.array(studio_img))
         if face is None:
             face = analyse(np.array(aligned))
@@ -329,7 +329,7 @@ def process(
             raise RuntimeError("Face not detected — cannot crop to ICAO spec.")
 
         # ── Step 4: ICAO crop ─────────────────────────────────────
-        report(90, "[4/4] Cropping to ICAO spec (35x45mm @ 300 DPI)...")
+        report(90, "[4/4] Cropping to spec (1.5x2.0 in @ 300 DPI)...")
         passport = crop(studio_img, matte=None, face=face, bg_color=bg_color, target_w=PASSPORT_W, target_h=PASSPORT_H)
 
         if tile_output:

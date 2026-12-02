@@ -20,15 +20,15 @@ DPI = getattr(settings, "DPI", 300)
 A4_W_PX = int(210 * DPI / 25.4)  # 2480 px
 A4_H_PX = int(297 * DPI / 25.4)  # 3507 px
 
-MARGIN_PX = int(5 * DPI / 25.4)  # 59 px (~5mm printable safe zone)
-GAP_PX = int(2 * DPI / 25.4)     # 24 px (~2mm guillotine cut gap)
+MARGIN_PX = 20  # ~1.7mm printable safe margin (allows 4x 2.0" landscape across 210mm)
+GAP_PX = 10     # ~0.85mm guillotine cut gap
 
-USABLE_W = A4_W_PX - 2 * MARGIN_PX  # 2362 px
-USABLE_H = A4_H_PX - 2 * MARGIN_PX  # 3389 px
+USABLE_W = A4_W_PX - 2 * MARGIN_PX  # 2440 px
+USABLE_H = A4_H_PX - 2 * MARGIN_PX  # 3467 px
 
 # Target Photo Dimensions at 300 DPI
-PASSPORT_W = int(35 * DPI / 25.4)  # 413 px (35mm)
-PASSPORT_H = int(45 * DPI / 25.4)  # 531 px (45mm)
+PASSPORT_W = getattr(settings, "PASSPORT_W_PX", 450)  # 450 px (1.5 in / 38.1mm)
+PASSPORT_H = getattr(settings, "PASSPORT_H_PX", 600)  # 600 px (2.0 in / 50.8mm)
 
 STAMP_W = int(20 * DPI / 25.4)     # 236 px (20mm)
 STAMP_H = int(25 * DPI / 25.4)     # 295 px (25mm)
@@ -125,8 +125,10 @@ def _build_band_templates() -> tuple[_BandTemplate, ...]:
             desc=f"{k} PP up",
         ))
         rem_w = USABLE_W - _used_width(k, PASSPORT_W) - GAP_PX
-        # Side upright Stamps (1 row, 295px <= 531px)
-        st_up = _max_cols(rem_w, STAMP_W)
+        # Side upright Stamps (up to _max_rows(PASSPORT_H, STAMP_H) rows, e.g. 2 rows in 600px)
+        st_up_cols = _max_cols(rem_w, STAMP_W)
+        st_up_rows = _max_rows(PASSPORT_H, STAMP_H)
+        st_up = st_up_cols * st_up_rows
         if st_up > 0:
             templates.append(_BandTemplate(
                 height_px=PASSPORT_H,
@@ -134,11 +136,11 @@ def _build_band_templates() -> tuple[_BandTemplate, ...]:
                 pp_rotated=False,
                 st_count=st_up,
                 st_rotated=False,
-                st_rows=1,
-                st_cols=st_up,
+                st_rows=st_up_rows,
+                st_cols=st_up_cols,
                 desc=f"{k} PP up + {st_up} ST up",
             ))
-        # Side rotated Stamps (2 rows fit inside 531px: 236*2 + 24 = 496 <= 531!)
+        # Side rotated Stamps (in case rotated stamps pack even more columns)
         st_rot_cols = _max_cols(rem_w, STAMP_H)
         st_rot_rows = _max_rows(PASSPORT_H, STAMP_W)
         if st_rot_cols > 0 and st_rot_rows >= 2:

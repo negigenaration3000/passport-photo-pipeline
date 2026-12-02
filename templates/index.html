@@ -496,7 +496,7 @@
       height: auto;
       max-width: 100%;
       max-height: 280px;
-      aspect-ratio: 413 / 531;
+      aspect-ratio: 450 / 600;
       object-fit: contain;
       border-radius: 4px;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
@@ -1116,8 +1116,8 @@
               <!-- Passport Count -->
               <div class="counter-card">
                 <div>
-                  <div class="counter-label">Passport (35×45mm)</div>
-                  <div class="counter-hint">Official standard size</div>
+                  <div class="counter-label">Passport (1.5×2.0 in)</div>
+                  <div class="counter-hint">38.1 × 50.8 mm studio standard</div>
                 </div>
                 <div class="stepper">
                   <button type="button" class="stepper-btn" onclick="stepCount('passportCount', -1)">−</button>
@@ -1176,7 +1176,7 @@
             <div id="capacityBar" class="capacity-bar"></div>
           </div>
           <div id="capacityDetailText" class="capacity-detail">
-            Empty sheet. Maximum space: up to 31 Passport or 95 Stamp copies.
+            Empty sheet. Maximum space: up to 29 Passport or 112 Stamp copies.
           </div>
         </div>
 
@@ -1570,7 +1570,7 @@
       hideNotifications();
 
       const label = prompt('Customer Name / Label:', `Person ${personCounter}`) || `Person ${personCounter}`;
-      const ppStr = prompt('Number of Passport copies (35x45mm):', '4');
+      const ppStr = prompt('Number of Passport copies (1.5x2.0 in):', '4');
       const stStr = prompt('Number of Stamp copies (20x25mm):', '0');
 
       const ppCount = parseInt(ppStr || '0', 10);

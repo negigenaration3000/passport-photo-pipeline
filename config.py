@@ -3,8 +3,8 @@ import os
 
 FAL_KEY        = os.getenv("FAL_KEY", "")
 DPI            = 300
-PASSPORT_W_PX  = 413
-PASSPORT_H_PX  = 531
+PASSPORT_W_PX  = 450   # 1.5 inches (38.1mm) @ 300 DPI
+PASSPORT_H_PX  = 600   # 2.0 inches (50.8mm) @ 300 DPI
 HEAD_TARGET_RATIO  = 0.40  # Zoomed-out balanced studio framing with full headroom & shoulders
 EYE_FROM_TOP_RATIO = 0.46  # Face center at 46% from top for natural passport headroom
 TILT_THRESHOLD_DEG = 8.0
