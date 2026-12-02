@@ -1,11 +1,14 @@
 """Windows silent photo printing and saved Epson DEVMODE profile management."""
 
 import base64
+import ctypes
 from datetime import datetime, timezone
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 from typing import Any, Dict, List, Optional
+from PIL import Image, ImageEnhance
 
 
 PREFERRED_PHOTO_PRINTER = "EPSON L3110 Series"
@@ -173,6 +176,25 @@ function Read-DevModeSummary([string]$printerName, [byte[]]$devBytes) {
 """
 
 
+def get_desktop_name() -> str:
+    """Return the current Win32 desktop name ('Default' when interactive, or sandbox name)."""
+    try:
+        user32 = ctypes.windll.user32
+        hdesk = user32.GetThreadDesktop(ctypes.windll.kernel32.GetCurrentThreadId())
+        buf = ctypes.create_unicode_buffer(256)
+        need = ctypes.c_ulong()
+        if user32.GetUserObjectInformationW(hdesk, 2, buf, ctypes.sizeof(buf), ctypes.byref(need)):
+            return buf.value or "Default"
+    except Exception:
+        pass
+    return "Default"
+
+
+def is_interactive_desktop() -> bool:
+    """True when the server runs on the user's interactive Windows Default desktop."""
+    return get_desktop_name().lower() == "default"
+
+
 def _encode_ps(script: str) -> str:
     return base64.b64encode(script.encode("utf-16le")).decode("ascii")
 
@@ -181,9 +203,13 @@ def _ps_quote(value: str) -> str:
     return value.replace("'", "''")
 
 
-def _run_ps(script: str, timeout: int = 30) -> subprocess.CompletedProcess:
+def _run_ps(script: str, timeout: int = 30, sta: bool = False) -> subprocess.CompletedProcess:
+    cmd = ["powershell", "-NoProfile"]
+    if sta:
+        cmd.append("-STA")
+    cmd.extend(["-EncodedCommand", _encode_ps(script)])
     return subprocess.run(
-        ["powershell", "-NoProfile", "-EncodedCommand", _encode_ps(script)],
+        cmd,
         capture_output=True,
         text=True,
         timeout=timeout,
@@ -252,22 +278,91 @@ def select_target_printer(
     return info.get("default") or (installed[0] if installed else None)
 
 
+DEFAULT_TONE = {"enabled": True, "brightness": 15, "vivid": True}
+
+
+def _get_tone(meta: Dict[str, Any], has_saved: bool) -> Dict[str, Any]:
+    raw = meta.get("tone")
+    if isinstance(raw, dict):
+        return {
+            "enabled": bool(raw.get("enabled", not has_saved)),
+            "brightness": int(raw.get("brightness", 15)),
+            "vivid": bool(raw.get("vivid", True)),
+        }
+    # When custom Epson DEVMODE (which already has Vivid + Brightness +15) is saved,
+    # software print tone boost defaults off to avoid doubling.
+    return {
+        "enabled": not has_saved,
+        "brightness": 15,
+        "vivid": True,
+    }
+
+
+def set_print_tone(
+    enabled: bool,
+    brightness: int = 15,
+    vivid: bool = True,
+    profile_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Persist print-time brightness/vivid compensation settings without a Windows popup."""
+    devmode_path, meta_path = _profile_paths(profile_dir)
+    meta_path.parent.mkdir(parents=True, exist_ok=True)
+    meta = _load_profile_meta(meta_path)
+    clamped_b = max(-25, min(25, int(brightness)))
+    meta["tone"] = {"enabled": bool(enabled), "brightness": clamped_b, "vivid": bool(vivid)}
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    return get_printer_profile_status(profile_dir)
+
+
+def _prepare_print_image(image_path: Path, tone: Dict[str, Any]) -> tuple[Path, Optional[Path]]:
+    """Apply subtle glossy print tone boost to a temporary copy when enabled; keeps white paper white."""
+    if not tone.get("enabled"):
+        return image_path, None
+    b = int(tone.get("brightness", 0))
+    vivid = bool(tone.get("vivid", False))
+    if b == 0 and not vivid:
+        return image_path, None
+
+    with Image.open(image_path) as im:
+        out = im.convert("RGB")
+        if b != 0:
+            # Epson Brightness +15 (~+12% mid/luminance lift) while keeping 255 white clipped cleanly at 255
+            factor = max(0.75, min(1.30, 1.0 + b * 0.008))
+            out = ImageEnhance.Brightness(out).enhance(factor)
+        if vivid:
+            out = ImageEnhance.Color(out).enhance(1.10)
+
+        tmp_fd, tmp_name = tempfile.mkstemp(prefix="print_sheet_", suffix=".jpg")
+        try:
+            import os
+            os.close(tmp_fd)
+        except OSError:
+            pass
+        tmp_path = Path(tmp_name)
+        out.save(tmp_path, format="JPEG", quality=98, dpi=(300, 300))
+        return tmp_path, tmp_path
+
+
 def get_printer_profile_status(profile_dir: Optional[Path] = None) -> Dict[str, Any]:
-    """Return installed printers, active photo target, and saved DEVMODE profile status."""
+    """Return installed printers, active photo target, desktop mode, and saved profile status."""
     devmode_path, meta_path = _profile_paths(profile_dir)
     info = list_printers()
     meta = _load_profile_meta(meta_path)
     has_saved = devmode_path.is_file() and devmode_path.stat().st_size > 220
     target = select_target_printer(None, info, meta if has_saved else None)
+    saved_matches = has_saved and bool(meta.get("printer") == target)
 
     return {
         "target_printer": target,
         "default_windows_printer": info.get("default"),
         "printers": info.get("printers") or [],
-        "has_saved_profile": has_saved and bool(meta.get("printer") == target),
+        "has_saved_profile": saved_matches,
         "saved_printer": meta.get("printer") if has_saved else None,
         "saved_at": meta.get("saved_at") if has_saved else None,
         "summary": meta.get("summary") if has_saved else None,
+        "can_configure_popup": is_interactive_desktop(),
+        "desktop_name": get_desktop_name(),
+        "tone": _get_tone(meta, saved_matches),
     }
 
 
@@ -295,8 +390,10 @@ def print_image_silently(
         and devmode_path.stat().st_size > 220
         and (meta.get("printer") == target or not printer_name)
     )
+    tone = _get_tone(meta, use_saved)
     saved_devmode_arg = str(devmode_path.resolve()) if use_saved else ""
-    jpg_arg = str(Path(image_path).resolve())
+    actual_img, temp_cleanup = _prepare_print_image(Path(image_path), tone)
+    jpg_arg = str(actual_img.resolve())
 
     ps_script = (
         _PS_DEVMODE_CS
@@ -362,10 +459,17 @@ try {
 """
     )
 
-    res = _run_ps(ps_script, timeout=45)
-    if res.returncode != 0:
-        err_detail = (res.stderr or res.stdout or "Unknown print error").strip()
-        raise RuntimeError(err_detail)
+    try:
+        res = _run_ps(ps_script, timeout=45)
+        if res.returncode != 0:
+            err_detail = (res.stderr or res.stdout or "Unknown print error").strip()
+            raise RuntimeError(err_detail)
+    finally:
+        if temp_cleanup and temp_cleanup.is_file():
+            try:
+                temp_cleanup.unlink()
+            except OSError:
+                pass
 
     lines = [ln.strip() for ln in (res.stdout or "").splitlines() if ln.strip()]
     if lines and lines[-1].startswith("{"):
@@ -387,6 +491,14 @@ def configure_printer_profile(
     A4 Glossy High baseline) and save the exact binary DEVMODE (including Color Controls,
     EPSON Vivid, Brightness +15, Reverse Order) for future zero-popup printing.
     """
+    if not is_interactive_desktop():
+        raise RuntimeError(
+            f"Server is running inside non-interactive desktop '{get_desktop_name()}', "
+            "so Windows cannot display the Epson Properties dialog here. "
+            "Close this server and launch 'start_app.bat' from Windows Desktop to configure "
+            "Epson Properties once, or use the Auto Photo Tone boost right below."
+        )
+
     devmode_path, meta_path = _profile_paths(profile_dir)
     devmode_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -422,8 +534,8 @@ if ($seedBin -and (Test-Path $seedBin)) {
 $owner = New-Object System.Windows.Forms.Form
 $owner.ShowInTaskbar = $false
 $owner.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedToolWindow
-$owner.StartPosition = [System.Windows.Forms.FormStartPosition]::Manual
-$owner.Location = New-Object System.Drawing.Point(-2000, -2000)
+$owner.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
+$owner.Opacity = 0.0
 $owner.Size = New-Object System.Drawing.Size(1, 1)
 $owner.TopMost = $true
 $owner.Show()
@@ -454,7 +566,7 @@ try {
 """
     )
 
-    res = _run_ps(ps_script, timeout=timeout)
+    res = _run_ps(ps_script, timeout=timeout, sta=True)
     if res.returncode != 0:
         err_detail = (res.stderr or res.stdout or "Could not open printer properties").strip()
         raise RuntimeError(err_detail)
@@ -463,12 +575,14 @@ try {
     result = json.loads(lines[-1]) if lines and lines[-1].startswith("{") else {"saved": False}
 
     if result.get("saved"):
-        saved_meta = {
+        saved_meta = dict(meta)
+        saved_meta.update({
             "printer": target,
             "saved_at": datetime.now(timezone.utc).isoformat(),
             "devmode_bytes": result.get("bytes"),
             "summary": result.get("summary") or {},
-        }
+            "tone": {"enabled": False, "brightness": 15, "vivid": True},
+        })
         meta_path.write_text(json.dumps(saved_meta, indent=2), encoding="utf-8")
 
     result["status"] = get_printer_profile_status(profile_dir)

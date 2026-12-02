@@ -1278,6 +1278,20 @@
               🖨️ Dialog
             </button>
           </div>
+          <div class="printer-profile-row" style="margin-top: 0.45rem; gap: 0.65rem; font-size: 0.74rem; color: var(--text);">
+            <label style="display:flex; align-items:center; gap:0.35rem; cursor:pointer;">
+              <input type="checkbox" id="toneBoostEnabled" checked>
+              <span>Glossy Print Boost</span>
+            </label>
+            <label style="display:flex; align-items:center; gap:0.3rem;">
+              <span>Bright:</span>
+              <input type="number" id="toneBrightness" value="15" min="-25" max="25" step="1" style="width:3.2rem; background:rgba(30,41,59,0.9); color:var(--text); border:1px solid var(--card-border); border-radius:4px; padding:0.15rem 0.3rem; font-size:0.74rem;">
+            </label>
+            <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+              <input type="checkbox" id="toneVivid" checked>
+              <span>Vivid</span>
+            </label>
+          </div>
         </div>
       </div>
     </div>
@@ -1334,6 +1348,9 @@
     const printerProfileStatus = document.getElementById('printerProfileStatus');
     const setupPrinterProfileBtn = document.getElementById('setupPrinterProfileBtn');
     const browserPrintBtn = document.getElementById('browserPrintBtn');
+    const toneBoostEnabled = document.getElementById('toneBoostEnabled');
+    const toneBrightness = document.getElementById('toneBrightness');
+    const toneVivid = document.getElementById('toneVivid');
 
     let selectedFile = null;
     let selectedBg = 'blue';
@@ -1875,12 +1892,51 @@
         printerSelect.value = preferred;
       }
 
+      const canPopup = info.can_configure_popup !== false;
+      setupPrinterProfileBtn.disabled = !canPopup;
+      if (!canPopup) {
+        setupPrinterProfileBtn.innerHTML = '🔒 Desktop Popup (Use start_app.bat)';
+        setupPrinterProfileBtn.title = `Server started on non-interactive desktop (${info.desktop_name}). Double-click start_app.bat to enable this popup button.`;
+      } else {
+        setupPrinterProfileBtn.innerHTML = '⚙️ Save Epson Settings (Once)';
+        setupPrinterProfileBtn.title = 'Open native printer Properties once to lock Vivid & Brightness';
+      }
+
+      if (info.tone) {
+        toneBoostEnabled.checked = !!info.tone.enabled;
+        toneBrightness.value = Number.isFinite(info.tone.brightness) ? info.tone.brightness : 15;
+        toneVivid.checked = !!info.tone.vivid;
+      }
+
       if (info.has_saved_profile && info.saved_printer === printerSelect.value) {
         printerProfileStatus.innerHTML = `<span style="color: var(--success); font-weight: 600;">✅ Custom Profile Locked (${escapeHtml(info.saved_printer)})</span> • Saved Brightness / Vivid / Paper ready for 1-click printing.`;
       } else {
-        printerProfileStatus.innerHTML = `<span style="color: var(--cyan-accent); font-weight: 600;">⚡ Auto Photo Mode:</span> A4 • Photo Paper Glossy • High Quality. Click <em>Save Epson Settings (Once)</em> to lock Vivid + Brightness +15.`;
+        const toneNote = toneBoostEnabled.checked
+          ? ` • Print Boost: Bright +${toneBrightness.value}${toneVivid.checked ? ' + Vivid' : ''}`
+          : '';
+        printerProfileStatus.innerHTML = `<span style="color: var(--cyan-accent); font-weight: 600;">⚡ Auto Photo Mode:</span> A4 • Photo Paper Glossy • High Quality${toneNote}.`;
       }
     }
+
+    async function savePrintTone() {
+      try {
+        const fd = new FormData();
+        fd.append('enabled', toneBoostEnabled.checked ? 'true' : 'false');
+        fd.append('brightness', String(parseInt(toneBrightness.value || '0', 10)));
+        fd.append('vivid', toneVivid.checked ? 'true' : 'false');
+        const res = await fetch('/sheet/printer-profile/tone', { method: 'POST', body: fd });
+        if (res.ok) {
+          const info = await res.json();
+          renderPrinterProfile(info);
+        }
+      } catch (e) {
+        console.error('Failed to save print tone:', e);
+      }
+    }
+
+    [toneBoostEnabled, toneBrightness, toneVivid].forEach(el => {
+      el.addEventListener('change', savePrintTone);
+    });
 
     async function loadPrinterProfile() {
       try {
@@ -1905,6 +1961,7 @@
       setupPrinterProfileBtn.innerHTML = '⏳ Waiting for OK...';
       setupPrinterProfileBtn.disabled = true;
 
+      let latestStatus = null;
       try {
         const formData = new FormData();
         formData.append('printer', chosenPrinter);
@@ -1913,6 +1970,7 @@
           body: formData,
         });
         const data = await res.json();
+        if (data && data.status) latestStatus = data.status;
         if (!res.ok) {
           showError(data.detail || 'Could not open printer settings.');
           return;
@@ -1926,8 +1984,12 @@
       } catch (err) {
         showError('Failed to configure printer profile: ' + (err.message || err));
       } finally {
-        setupPrinterProfileBtn.innerHTML = orig;
-        setupPrinterProfileBtn.disabled = false;
+        if (latestStatus) {
+          renderPrinterProfile(latestStatus);
+        } else {
+          setupPrinterProfileBtn.innerHTML = orig;
+          setupPrinterProfileBtn.disabled = false;
+        }
       }
     });
 

@@ -191,6 +191,22 @@ class TestSheetEndpoints(unittest.TestCase):
                 self.assertEqual(prof_resp.status_code, 200)
                 self.assertEqual(prof_resp.json()["target_printer"], "EPSON L3110 Series")
 
+                with patch("pipeline.windows_printer.is_interactive_desktop", return_value=False):
+                    cfg_resp = self.client.post("/sheet/printer-profile/configure")
+                    self.assertEqual(cfg_resp.status_code, 400)
+                    self.assertIn("start_app.bat", cfg_resp.json()["detail"])
+
+                import tempfile
+                from pathlib import Path
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    with patch("server.settings.OUTPUT_DIR", Path(tmpdir)):
+                        tone_resp = self.client.post(
+                            "/sheet/printer-profile/tone",
+                            data={"enabled": "true", "brightness": "15", "vivid": "true"},
+                        )
+                        self.assertEqual(tone_resp.status_code, 200)
+                        self.assertEqual(tone_resp.json()["tone"]["brightness"], 15)
+
             batch_id = CURRENT_SHEET[0]["id"]
             rem_resp = self.client.post("/sheet/remove", data={"batch_id": batch_id})
             self.assertEqual(rem_resp.status_code, 200)

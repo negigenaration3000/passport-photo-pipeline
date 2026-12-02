@@ -397,6 +397,16 @@ def get_printer_profile():
 @app.post("/sheet/printer-profile/configure")
 def configure_printer_profile(printer: Optional[str] = Form(None)):
     """Open native printer Properties once and save exact DEVMODE settings to disk."""
+    if not windows_printer.is_interactive_desktop():
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Cannot open Windows printer popup from non-interactive desktop "
+                f"('{windows_printer.get_desktop_name()}'). Double-click start_app.bat from "
+                f"your Windows Desktop to configure Epson Properties once, or use the "
+                f"Auto Photo Tone boost (+15 Brightness / Vivid) right in the panel."
+            ),
+        )
     try:
         return windows_printer.configure_printer_profile(
             printer_name=printer,
@@ -404,6 +414,21 @@ def configure_printer_profile(printer: Optional[str] = Form(None)):
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Printer configuration failed: {e}")
+
+
+@app.post("/sheet/printer-profile/tone")
+def update_print_tone(
+    enabled: bool = Form(True),
+    brightness: int = Form(15),
+    vivid: bool = Form(True),
+):
+    """Persist glossy print brightness/vivid tone boost without any popup dialog."""
+    return windows_printer.set_print_tone(
+        enabled=enabled,
+        brightness=brightness,
+        vivid=vivid,
+        profile_dir=settings.OUTPUT_DIR,
+    )
 
 
 @app.post("/sheet/print")
