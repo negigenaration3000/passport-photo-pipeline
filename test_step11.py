@@ -28,6 +28,16 @@ class Step11CropTests(unittest.TestCase):
         self.assertIsInstance(result, Image.Image)
         self.assertEqual(result.size, (settings.PASSPORT_W_PX, settings.PASSPORT_H_PX))
 
+    def test_crop_without_matte_seamless_edge_padding(self):
+        # Studio image with a slightly different shade of blue (9, 132, 206) should pad seamlessly
+        # using edge color rather than hardcoded settings.BG_BLUE (24, 104, 183).
+        studio_img = Image.new("RGB", (600, 750), (9, 132, 206))
+        tight_face = FaceAnalysis(x=150, y=100, w=300, h=360, tilt_deg=0.0)
+        result = crop(studio_img, None, tight_face)
+        self.assertEqual(result.size, (settings.PASSPORT_W_PX, settings.PASSPORT_H_PX))
+        top_left_pixel = result.getpixel((0, 0))
+        self.assertEqual(top_left_pixel, (9, 132, 206))
+
     def test_crop_invalid_inputs(self):
         with self.assertRaises(TypeError):
             crop("not an image", None, self.face)

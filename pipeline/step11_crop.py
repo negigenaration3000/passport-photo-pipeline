@@ -18,8 +18,8 @@ from config import settings
 # ICAO 9303 head-to-frame height constraints
 HEAD_MIN_RATIO = 0.70
 HEAD_MAX_RATIO = 0.80
-HEAD_TARGET_RATIO = getattr(settings, "HEAD_TARGET_RATIO", 0.50)
-EYE_FROM_TOP_RATIO = getattr(settings, "EYE_FROM_TOP_RATIO", 0.40)
+HEAD_TARGET_RATIO = getattr(settings, "HEAD_TARGET_RATIO", 0.40)
+EYE_FROM_TOP_RATIO = getattr(settings, "EYE_FROM_TOP_RATIO", 0.46)
 
 
 def crop(
@@ -72,6 +72,11 @@ def crop(
 
     src_w, src_h = composited.size
 
+    # Shift horizontally within bounds when matte is None and width fits, avoiding side stripes
+    if matte is None and crop_w <= src_w:
+        left = max(0, min(left, src_w - crop_w))
+        right = left + crop_w
+
     # Pad canvas if crop window exceeds image bounds
     pad_top    = max(0, -top)
     pad_left   = max(0, -left)
@@ -79,13 +84,32 @@ def crop(
     pad_right  = max(0, right  - src_w)
 
     if any([pad_top, pad_left, pad_bottom, pad_right]):
-        padded = Image.new(
-            "RGB",
-            (src_w + pad_left + pad_right, src_h + pad_top + pad_bottom),
-            bg_color,
-        )
-        padded.paste(composited, (pad_left, pad_top))
-        composited = padded
+        if matte is None:
+            # Sample studio backdrop from top corners for seamless streak-free headroom,
+            # and extend side/bottom edges smoothly.
+            arr = np.asarray(composited, dtype=np.uint8)
+            corner_w = min(40, max(4, src_w // 10))
+            top_samples = np.concatenate(
+                [arr[:4, :corner_w, :], arr[:4, -corner_w:, :]],
+                axis=1,
+            )
+            top_color = np.median(top_samples, axis=(0, 1)).astype(np.uint8)
+            padded_arr = np.pad(
+                arr,
+                ((pad_top, pad_bottom), (pad_left, pad_right), (0, 0)),
+                mode="edge",
+            )
+            if pad_top > 0:
+                padded_arr[:pad_top, :, :] = top_color
+            composited = Image.fromarray(padded_arr, mode="RGB")
+        else:
+            padded = Image.new(
+                "RGB",
+                (src_w + pad_left + pad_right, src_h + pad_top + pad_bottom),
+                bg_color,
+            )
+            padded.paste(composited, (pad_left, pad_top))
+            composited = padded
         left   = max(0, left)
         top    = max(0, top)
         right  = left + crop_w
