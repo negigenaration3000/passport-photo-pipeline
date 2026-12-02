@@ -20,18 +20,18 @@ DPI = getattr(settings, "DPI", 300)
 A4_W_PX = int(210 * DPI / 25.4)  # 2480 px
 A4_H_PX = int(297 * DPI / 25.4)  # 3507 px
 
-MARGIN_PX = 59  # 5.0mm healthy printable safe border on all edges
+MARGIN_PX = 72  # 6.10mm healthy & equal border on all 4 sides (4*572 + 3*16 + 2*72 = 2480!)
 GAP_PX = 16     # 1.35mm clean guillotine cut gap
 
-USABLE_W = A4_W_PX - 2 * MARGIN_PX  # 2362 px
-USABLE_H = A4_H_PX - 2 * MARGIN_PX  # 3389 px
+USABLE_W = A4_W_PX - 2 * MARGIN_PX  # 2336 px
+USABLE_H = A4_H_PX - 2 * MARGIN_PX  # 3363 px
 
-# Target Photo Dimensions at 300 DPI (3:4 ratio tuned for 5mm A4 border + 4-across rotated)
-PASSPORT_W = getattr(settings, "PASSPORT_W_PX", 432)  # 432 px (1.44 in / 36.6mm)
-PASSPORT_H = getattr(settings, "PASSPORT_H_PX", 576)  # 576 px (1.92 in / 48.8mm)
+# Target Photo Dimensions at 300 DPI (3:4 ratio tuned for equal 6.1mm 4-side A4 margins)
+PASSPORT_W = getattr(settings, "PASSPORT_W_PX", 429)  # 429 px (1.43 in / 36.3mm)
+PASSPORT_H = getattr(settings, "PASSPORT_H_PX", 572)  # 572 px (1.91 in / 48.4mm)
 
-STAMP_W = 210     # 210 px (0.70 in / 17.8mm)
-STAMP_H = 280     # 280 px (0.93 in / 23.7mm) -> 2*280 + 16 = 576 exact match!
+STAMP_W = 207     # 207 px (0.69 in / 17.5mm)
+STAMP_H = 276     # 276 px (0.92 in / 23.4mm) -> 2*276 + 16 = 568 <= 572 px!
 
 # Standard upright row geometry (used for baseline comparison)
 PASSPORT_PER_ROW = (USABLE_W + GAP_PX) // (PASSPORT_W + GAP_PX)  # 5 cols
@@ -402,6 +402,29 @@ def render_a4_sheet(
     if not fits or not plan:
         return sheet
 
+    # Compute actual max content width across shelves so the entire block sits centered
+    # with equal left & right margins (and >= 72px on all 4 sides).
+    rem_pp = len(passport_items)
+    rem_st = len(stamp_items)
+    max_row_w = 0
+    for band in plan:
+        take_pp = min(band.pp_count, rem_pp)
+        take_st = min(band.st_count, rem_st)
+        pp_cw = PASSPORT_H if band.pp_rotated else PASSPORT_W
+        st_cw = STAMP_H if band.st_rotated else STAMP_W
+        pp_w_used = _used_width(take_pp, pp_cw)
+        st_cols_used = min(band.st_cols, take_st) if take_st > 0 else 0
+        st_w_used = _used_width(st_cols_used, st_cw)
+        if pp_w_used > 0 and st_w_used > 0:
+            row_w = pp_w_used + GAP_PX + st_w_used
+        else:
+            row_w = pp_w_used + st_w_used
+        max_row_w = max(max_row_w, row_w)
+        rem_pp -= take_pp
+        rem_st -= take_st
+
+    base_x = max(MARGIN_PX, (A4_W_PX - max_row_w) // 2)
+
     pp_idx = 0
     st_idx = 0
     current_y = MARGIN_PX
@@ -416,7 +439,7 @@ def render_a4_sheet(
             photo = passport_items[pp_idx]
             if band.pp_rotated:
                 photo = photo.rotate(90, expand=True)
-            x = MARGIN_PX + pp_placed * (pp_cell_w + GAP_PX)
+            x = base_x + pp_placed * (pp_cell_w + GAP_PX)
             y = current_y
             sheet.paste(photo, (x, y))
             if draw_cut_lines:
@@ -427,15 +450,15 @@ def render_a4_sheet(
         # 2. Place Stamp block (either pure row or right-hand side alongside Passports)
         if band.st_count > 0 and st_idx < len(stamp_items):
             st_start_x = (
-                MARGIN_PX + _used_width(band.pp_count, pp_cell_w) + GAP_PX
-                if band.pp_count > 0
-                else MARGIN_PX
+                base_x + _used_width(pp_placed, pp_cell_w) + GAP_PX
+                if pp_placed > 0
+                else base_x
             )
             st_cell_w = STAMP_H if band.st_rotated else STAMP_W
             st_cell_h = STAMP_W if band.st_rotated else STAMP_H
 
             # Vertical guillotine divider between Passport zone and Stamp zone
-            if draw_cut_lines and band.pp_count > 0:
+            if draw_cut_lines and pp_placed > 0:
                 div_x = st_start_x - GAP_PX // 2
                 draw.line(
                     [(div_x, current_y - GAP_PX // 2), (div_x, current_y + band.height_px + GAP_PX // 2)],
@@ -461,10 +484,12 @@ def render_a4_sheet(
 
         current_y += band.height_px + GAP_PX
 
-    # Draw full-width master horizontal guillotine cut line below the last shelf
-    # so the remaining bottom portion of A4 can be sliced off cleanly in one straight cut.
+    # Draw full-width master horizontal guillotine cut line keeping an equal MARGIN_PX
+    # bottom border matching the top, left, and right edges of the cut strip.
     if draw_cut_lines and current_y > MARGIN_PX:
-        cut_y = current_y - GAP_PX // 2
-        draw.line([(0, cut_y), (A4_W_PX, cut_y)], fill=MASTER_CUT_COLOR, width=2)
+        last_photo_bottom = current_y - GAP_PX
+        cut_y = min(A4_H_PX - 2, last_photo_bottom + MARGIN_PX)
+        if cut_y < A4_H_PX - 4:
+            draw.line([(0, cut_y), (A4_W_PX, cut_y)], fill=MASTER_CUT_COLOR, width=2)
 
     return sheet
