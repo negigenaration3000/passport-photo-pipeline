@@ -64,7 +64,7 @@ def _ensure_min_resolution(
 
 def _apply_camera_realism(
     image: Image.Image,
-    sigma: float = 1.5,
+    sigma: float = 0.85,
 ) -> Image.Image:
     """Add subtle monochrome luminance sensor grain to eliminate synthetic AI smoothness."""
     if sigma <= 0:
@@ -99,18 +99,13 @@ def _studio_enhance_qwen(
         else "pristine flat solid clean studio white background RGB(255, 255, 255) with zero gradients"
     )
     prompt = (
-        "An authentic unretouched real DSLR passport photograph of this exact person, captured on an 85mm camera lens. "
-        "Natural unedited skin micro-texture, subtle natural pores, fine hair detail, and authentic woven fabric texture. "
-        f"Remove any scanned photo frame, paper borders, creases, dust, and faded haze, and replace the backdrop with a {bg_desc}. "
-        "Strictly maintain the exact same person, exact age, natural facial asymmetry, skin tone, eye shape, and eye color, "
-        "faithfully preserving all existing clothing, headwear, or jewelry as in the photo without adding or removing anything. "
-        "Even natural softbox studio lighting, neutral expression."
+        "Replace any scanned photo frame, paper borders, haze, dust, noise, and original backdrop with a clean high-resolution studio passport photograph of this exact person. "
+        "Strictly maintain the exact same person, exact age, natural facial structure, warm natural skin tone, natural skin texture, eye shape, and eye color. "
+        "Faithfully preserve all existing clothing, headwear, jewelry, or piercings exactly as in the photo without adding or removing any features. "
+        f"Clean even professional soft studio lighting, sharp clear details, {bg_desc}, "
+        "perfectly centered, neutral expression."
     )
-    negative_prompt = (
-        "airbrushed, smooth plastic skin, porcelain skin, beauty filter, retouched skin, wax face, "
-        "CGI, 3d render, digital painting, overly smooth, doll-like, fake makeup, altered age, "
-        "altered identity, blurred texture, painterly clothes, scanner border, vignette"
-    )
+    negative_prompt = "cartoon, CGI, 3d render, digital painting, scanner border, vignette"
 
     endpoints = [
         (
@@ -119,8 +114,8 @@ def _studio_enhance_qwen(
                 "prompt": prompt,
                 "negative_prompt": negative_prompt,
                 "image_urls": [image_url],
-                "num_inference_steps": 30,
-                "guidance_scale": 4.4,
+                "num_inference_steps": 28,
+                "guidance_scale": 5.0,
             },
         ),
         (
@@ -150,7 +145,7 @@ def _studio_enhance_qwen(
                 resp = requests.get(images[0]["url"], timeout=45)
                 resp.raise_for_status()
                 enhanced = Image.open(io.BytesIO(resp.content)).convert("RGB")
-                return _apply_camera_realism(enhanced, sigma=1.5)
+                return _apply_camera_realism(enhanced, sigma=0.85)
         except Exception as err:
             print(f"[orchestrator] Warning: {endpoint} failed ({err}), trying fallback...")
             last_err = err

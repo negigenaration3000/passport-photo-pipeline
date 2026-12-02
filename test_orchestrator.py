@@ -20,7 +20,7 @@ class OrchestratorStudioModeTests(unittest.TestCase):
 
     def test_apply_camera_realism_preserves_dimensions_and_adds_subtle_grain(self):
         flat = Image.new("RGB", (100, 100), (128, 128, 128))
-        grained = _apply_camera_realism(flat, sigma=1.5)
+        grained = _apply_camera_realism(flat, sigma=0.85)
         self.assertEqual(grained.size, (100, 100))
         self.assertNotEqual(grained.tobytes(), flat.tobytes())
 
@@ -44,9 +44,9 @@ class OrchestratorStudioModeTests(unittest.TestCase):
         uploaded_img = mock_upload.call_args[0][0]
         self.assertEqual(max(uploaded_img.size), 900)
         args = mock_subscribe.call_args[1]["arguments"]
-        self.assertEqual(args["guidance_scale"], 4.4)
-        self.assertEqual(args["num_inference_steps"], 30)
-        self.assertIn("airbrushed", args["negative_prompt"])
+        self.assertEqual(args["guidance_scale"], 5.0)
+        self.assertEqual(args["num_inference_steps"], 28)
+        self.assertIn("CGI", args["negative_prompt"])
         self.assertIn("paper borders", args["prompt"])
         self.assertEqual(out.size, (704, 896))
     def setUp(self):
