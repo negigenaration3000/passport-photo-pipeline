@@ -18,6 +18,7 @@ from PIL import Image
 
 from config import settings
 from orchestrator import process, crop_both_sizes
+from pipeline import windows_printer
 from pipeline.sheet_packer import (
     calculate_capacity,
     can_add_batch,
@@ -384,73 +385,41 @@ def get_sheet_print_view():
 @app.get("/sheet/printers")
 def list_printers():
     """List installed Windows printers and the current default printer."""
-    ps_script = (
-        "Add-Type -AssemblyName System.Drawing; "
-        "$doc = New-Object System.Drawing.Printing.PrintDocument; "
-        "$def = $doc.PrinterSettings.PrinterName; "
-        "$all = @([System.Drawing.Printing.PrinterSettings]::InstalledPrinters); "
-        "@{ default = $def; printers = $all } | ConvertTo-Json -Compress"
-    )
+    return windows_printer.list_printers()
+
+
+@app.get("/sheet/printer-profile")
+def get_printer_profile():
+    """Return active target photo printer and saved Epson DEVMODE profile status."""
+    return windows_printer.get_printer_profile_status(profile_dir=settings.OUTPUT_DIR)
+
+
+@app.post("/sheet/printer-profile/configure")
+def configure_printer_profile(printer: Optional[str] = Form(None)):
+    """Open native printer Properties once and save exact DEVMODE settings to disk."""
     try:
-        res = subprocess.run(
-            ["powershell", "-NoProfile", "-Command", ps_script],
-            capture_output=True,
-            text=True,
-            timeout=10,
+        return windows_printer.configure_printer_profile(
+            printer_name=printer,
+            profile_dir=settings.OUTPUT_DIR,
         )
-        if res.returncode != 0:
-            return {"default": None, "printers": []}
-        return json.loads(res.stdout.strip() or "{}")
-    except Exception:
-        return {"default": None, "printers": []}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Printer configuration failed: {e}")
 
 
 @app.post("/sheet/print")
 def print_sheet(printer: Optional[str] = Form(None)):
     """
-    Direct Windows A4 print via .NET System.Drawing.Printing.PrintDocument.
-    Replaces shell '-Verb Print' on PDFs, which fails when no Acrobat Print verb is registered.
+    Zero-popup Dad-Proof silent Windows A4 print using saved Epson DEVMODE profile
+    (or automatic A4 Photo Paper Glossy High Quality baseline).
     """
     if not SHEET_OUTPUT_JPG.is_file():
         raise HTTPException(status_code=400, detail="No A4 sheet image generated yet to print")
 
-    target_jpg = str(SHEET_OUTPUT_JPG.resolve()).replace("'", "''")
-    printer_clause = ""
-    if printer and printer.strip():
-        safe_printer = printer.strip().replace("'", "''")
-        printer_clause = f"$doc.PrinterSettings.PrinterName = '{safe_printer}'; "
-
-    ps_script = (
-        "Add-Type -AssemblyName System.Drawing; "
-        f"$img = [System.Drawing.Image]::FromFile('{target_jpg}'); "
-        "$doc = New-Object System.Drawing.Printing.PrintDocument; "
-        + printer_clause +
-        "if (-not $doc.PrinterSettings.IsValid) { throw ('Invalid printer: ' + $doc.PrinterSettings.PrinterName) }; "
-        "$doc.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins(0, 0, 0, 0); "
-        "$paperA4 = $doc.PrinterSettings.PaperSizes | Where-Object { $_.Kind -eq [System.Drawing.Printing.PaperKind]::A4 } | Select-Object -First 1; "
-        "if ($paperA4) { $doc.DefaultPageSettings.PaperSize = $paperA4 }; "
-        "$doc.add_PrintPage({ param($s, $e) "
-        "$bounds = $e.PageBounds; "
-        "$e.Graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic; "
-        "$e.Graphics.DrawImage($img, 0, 0, $bounds.Width, $bounds.Height); "
-        "$e.HasMorePages = $false }); "
-        "$doc.Print(); "
-        "$img.Dispose(); "
-        "Write-Output $doc.PrinterSettings.PrinterName"
-    )
     try:
-        res = subprocess.run(
-            ["powershell", "-NoProfile", "-Command", ps_script],
-            capture_output=True,
-            text=True,
-            timeout=30,
+        return windows_printer.print_image_silently(
+            image_path=SHEET_OUTPUT_JPG,
+            printer_name=printer,
+            profile_dir=settings.OUTPUT_DIR,
         )
-        if res.returncode != 0:
-            err_detail = (res.stderr or res.stdout or "Unknown print error").strip()
-            raise HTTPException(status_code=500, detail=f"Print failed: {err_detail}")
-        used_printer = (res.stdout or "default printer").strip().splitlines()[-1]
-        return {"success": True, "printer": used_printer, "message": f"A4 sheet sent to {used_printer}!"}
-    except HTTPException:
-        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Print command failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Print failed: {e}")

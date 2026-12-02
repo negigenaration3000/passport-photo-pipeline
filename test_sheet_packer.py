@@ -24,6 +24,7 @@ from pipeline.sheet_packer import (
     render_a4_sheet,
     solve_optimal_layout,
 )
+from pipeline.windows_printer import select_target_printer
 from server import app, CURRENT_SHEET
 
 
@@ -163,10 +164,20 @@ class TestSheetEndpoints(unittest.TestCase):
             self.assertIn("297mm", pv_resp.text)
 
             # Check direct /sheet/print calls PrintDocument cleanly and checks errors
-            with patch("server.subprocess.run") as mock_run:
+            fake_printers = {
+                "default": "TOSHIBA e-STUDIO2523ADSeries GDI",
+                "printers": ["TOSHIBA e-STUDIO2523ADSeries GDI", "EPSON L3110 Series"],
+            }
+            self.assertEqual(
+                select_target_printer(None, fake_printers, None),
+                "EPSON L3110 Series",
+            )
+
+            with patch("pipeline.windows_printer.list_printers", return_value=fake_printers), \
+                 patch("pipeline.windows_printer.subprocess.run") as mock_run:
                 mock_run.return_value.returncode = 0
-                mock_run.return_value.stdout = "EPSON L3110 Series\n"
-                pr_resp = self.client.post("/sheet/print", data={"printer": "EPSON L3110 Series"})
+                mock_run.return_value.stdout = '{"printer":"EPSON L3110 Series","profile_mode":"auto_photo_baseline"}\n'
+                pr_resp = self.client.post("/sheet/print")
                 self.assertEqual(pr_resp.status_code, 200)
                 self.assertTrue(pr_resp.json()["success"])
                 self.assertEqual(pr_resp.json()["printer"], "EPSON L3110 Series")
@@ -175,6 +186,10 @@ class TestSheetEndpoints(unittest.TestCase):
                 mock_run.return_value.stderr = "Invalid printer"
                 fail_resp = self.client.post("/sheet/print")
                 self.assertEqual(fail_resp.status_code, 500)
+
+                prof_resp = self.client.get("/sheet/printer-profile")
+                self.assertEqual(prof_resp.status_code, 200)
+                self.assertEqual(prof_resp.json()["target_printer"], "EPSON L3110 Series")
 
             batch_id = CURRENT_SHEET[0]["id"]
             rem_resp = self.client.post("/sheet/remove", data={"batch_id": batch_id})

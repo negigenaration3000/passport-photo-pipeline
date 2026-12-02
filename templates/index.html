@@ -960,6 +960,49 @@
     .dad-tip-box strong {
       color: var(--cyan-accent);
     }
+
+    .printer-profile-row {
+      margin-top: 0.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .printer-select {
+      flex: 1 1 180px;
+      min-width: 0;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      font-size: 0.75rem;
+      border-radius: 6px;
+      padding: 0.35rem 0.5rem;
+    }
+
+    .btn-printer-setup {
+      background: rgba(37, 99, 235, 0.18);
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      color: #93c5fd;
+      font-size: 0.74rem;
+      font-weight: 600;
+      border-radius: 6px;
+      padding: 0.35rem 0.6rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .btn-printer-setup:hover:not(:disabled) {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-printer-setup:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
   </style>
 </head>
 <body>
@@ -1218,9 +1261,23 @@
           </div>
         </div>
 
-        <!-- Dad-Proof Info Note -->
+        <!-- Dad-Proof Info Note + One-Time Profile Locker -->
         <div class="dad-tip-box">
-          💡 <strong>Dad-Proof Printing Locked In:</strong> Printer preferences are configured once in Windows (Photo Paper, High Quality, 100% scale). Clicking <em>"One-Click Print"</em> sends directly to the default printer without any confusing popup dialogs!
+          <div>
+            💡 <strong>Dad-Proof Zero-Popup Print:</strong> Clicking <em>"One-Click Print"</em> sends straight to your photo printer with no popups.
+          </div>
+          <div id="printerProfileStatus" style="margin-top: 0.3rem; color: var(--text);">
+            Checking printer profile...
+          </div>
+          <div class="printer-profile-row">
+            <select id="printerSelect" class="printer-select" title="Target photo printer"></select>
+            <button type="button" id="setupPrinterProfileBtn" class="btn-printer-setup">
+              ⚙️ Save Epson Settings (Once)
+            </button>
+            <button type="button" id="browserPrintBtn" class="btn-printer-setup" disabled title="Open browser print dialog">
+              🖨️ Dialog
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -1273,6 +1330,10 @@
     const downloadSheetJpgBtn = document.getElementById('downloadSheetJpgBtn');
     const downloadSheetPdfBtn = document.getElementById('downloadSheetPdfBtn');
     const clearSheetBtn = document.getElementById('clearSheetBtn');
+    const printerSelect = document.getElementById('printerSelect');
+    const printerProfileStatus = document.getElementById('printerProfileStatus');
+    const setupPrinterProfileBtn = document.getElementById('setupPrinterProfileBtn');
+    const browserPrintBtn = document.getElementById('browserPrintBtn');
 
     let selectedFile = null;
     let selectedBg = 'blue';
@@ -1715,6 +1776,7 @@
         stagedQueue.innerHTML = `<div style="color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 0.5rem;">No customers staged yet.</div>`;
 
         oneClickPrintBtn.disabled = true;
+        browserPrintBtn.disabled = true;
         downloadSheetJpgBtn.classList.add('disabled');
         downloadSheetPdfBtn.classList.add('disabled');
         clearSheetBtn.classList.add('disabled');
@@ -1730,6 +1792,7 @@
 
         // Enable buttons
         oneClickPrintBtn.disabled = false;
+        browserPrintBtn.disabled = false;
         downloadSheetJpgBtn.classList.remove('disabled');
         downloadSheetPdfBtn.classList.remove('disabled');
         clearSheetBtn.classList.remove('disabled');
@@ -1788,14 +1851,119 @@
       }
     });
 
-    // ── One-Click Print (Exact 1:1 210x297mm Browser Print Dialog) ─
-    oneClickPrintBtn.addEventListener('click', () => {
+    // ── Printer Profile Status & One-Time Epson Setup ──────────────
+    function renderPrinterProfile(info) {
+      if (!info) return;
+      const printers = info.printers || [];
+      const currentVal = printerSelect.value;
+      printerSelect.innerHTML = '';
+      if (printers.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'No printer detected';
+        printerSelect.appendChild(opt);
+      } else {
+        printers.forEach(p => {
+          const opt = document.createElement('option');
+          opt.value = p;
+          opt.textContent = p;
+          printerSelect.appendChild(opt);
+        });
+        const preferred = (currentVal && printers.includes(currentVal))
+          ? currentVal
+          : (info.target_printer || printers[0]);
+        printerSelect.value = preferred;
+      }
+
+      if (info.has_saved_profile && info.saved_printer === printerSelect.value) {
+        printerProfileStatus.innerHTML = `<span style="color: var(--success); font-weight: 600;">✅ Custom Profile Locked (${escapeHtml(info.saved_printer)})</span> • Saved Brightness / Vivid / Paper ready for 1-click printing.`;
+      } else {
+        printerProfileStatus.innerHTML = `<span style="color: var(--cyan-accent); font-weight: 600;">⚡ Auto Photo Mode:</span> A4 • Photo Paper Glossy • High Quality. Click <em>Save Epson Settings (Once)</em> to lock Vivid + Brightness +15.`;
+      }
+    }
+
+    async function loadPrinterProfile() {
+      try {
+        const res = await fetch('/sheet/printer-profile');
+        if (res.ok) {
+          const info = await res.json();
+          renderPrinterProfile(info);
+        }
+      } catch (e) {
+        printerProfileStatus.textContent = 'Could not read printer profile status.';
+      }
+    }
+
+    setupPrinterProfileBtn.addEventListener('click', async () => {
+      hideNotifications();
+      const chosenPrinter = printerSelect.value;
+      if (!chosenPrinter) {
+        showError('No printer selected.');
+        return;
+      }
+      const orig = setupPrinterProfileBtn.innerHTML;
+      setupPrinterProfileBtn.innerHTML = '⏳ Waiting for OK...';
+      setupPrinterProfileBtn.disabled = true;
+
+      try {
+        const formData = new FormData();
+        formData.append('printer', chosenPrinter);
+        const res = await fetch('/sheet/printer-profile/configure', {
+          method: 'POST',
+          body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.detail || 'Could not open printer settings.');
+          return;
+        }
+        if (data.status) renderPrinterProfile(data.status);
+        if (data.saved) {
+          showSuccess(`Saved photo settings for ${data.printer}! Future prints will use these exact settings with zero popups.`);
+        } else if (data.cancelled) {
+          showError('Setup cancelled — existing printer profile was kept unchanged.');
+        }
+      } catch (err) {
+        showError('Failed to configure printer profile: ' + (err.message || err));
+      } finally {
+        setupPrinterProfileBtn.innerHTML = orig;
+        setupPrinterProfileBtn.disabled = false;
+      }
+    });
+
+    // ── One-Click Print (Zero Popups via Saved DEVMODE / Auto Photo) ─
+    oneClickPrintBtn.addEventListener('click', async () => {
       hideNotifications();
       const originalText = oneClickPrintBtn.innerHTML;
-      oneClickPrintBtn.innerHTML = '🖨️ Preparing A4 print...';
+      oneClickPrintBtn.innerHTML = '🖨️ Sending to printer...';
       oneClickPrintBtn.disabled = true;
 
-      // Remove any previous hidden print frame
+      try {
+        const formData = new FormData();
+        if (printerSelect.value) {
+          formData.append('printer', printerSelect.value);
+        }
+        const res = await fetch('/sheet/print', {
+          method: 'POST',
+          body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.detail || 'Direct print failed.');
+        } else {
+          showSuccess(data.message || `Sent directly to ${data.printer}!`);
+        }
+      } catch (err) {
+        showError('Failed to send print job: ' + (err.message || err));
+      } finally {
+        oneClickPrintBtn.innerHTML = originalText;
+        oneClickPrintBtn.disabled = false;
+      }
+    });
+
+    // ── Optional Browser Print Dialog Fallback ─────────────────────
+    browserPrintBtn.addEventListener('click', () => {
+      hideNotifications();
       const oldFrame = document.getElementById('a4PrintFrame');
       if (oldFrame) oldFrame.remove();
 
@@ -1813,8 +1981,6 @@
         const win = iframe.contentWindow;
         const img = win.document.getElementById('printSheetImg');
         const triggerPrint = () => {
-          oneClickPrintBtn.innerHTML = originalText;
-          oneClickPrintBtn.disabled = false;
           try {
             win.focus();
             win.print();
@@ -1825,22 +1991,13 @@
 
         if (img && !img.complete) {
           img.onload = triggerPrint;
-          img.onerror = () => {
-            oneClickPrintBtn.innerHTML = originalText;
-            oneClickPrintBtn.disabled = false;
-            showError('Failed to load A4 sheet image for printing.');
-          };
+          img.onerror = () => showError('Failed to load A4 sheet image for printing.');
         } else {
           triggerPrint();
         }
       };
 
-      iframe.onerror = () => {
-        oneClickPrintBtn.innerHTML = originalText;
-        oneClickPrintBtn.disabled = false;
-        showError('Could not load print preview frame.');
-      };
-
+      iframe.onerror = () => showError('Could not load print preview frame.');
       document.body.appendChild(iframe);
     });
 
@@ -1877,6 +2034,7 @@
 
     // Initialize state on load
     loadSheetState();
+    loadPrinterProfile();
   </script>
 </body>
 </html>
