@@ -62,13 +62,28 @@ def _ensure_min_resolution(
     return image.resize((new_w, new_h), Image.Resampling.LANCZOS)
 
 
+def _apply_camera_realism(
+    image: Image.Image,
+    sigma: float = 1.5,
+) -> Image.Image:
+    """Add subtle monochrome luminance sensor grain to eliminate synthetic AI smoothness."""
+    if sigma <= 0:
+        return image
+    arr = np.asarray(image.convert("RGB"), dtype=np.float32)
+    rng = np.random.default_rng(42)
+    grain = rng.normal(0.0, sigma, size=(arr.shape[0], arr.shape[1], 1)).astype(np.float32)
+    out = np.clip(arr + grain, 0, 255).astype(np.uint8)
+    return Image.fromarray(out, mode="RGB")
+
+
 def _studio_enhance_qwen(
     image: Image.Image,
     bg: str = "blue",
 ) -> Image.Image:
     """
     Enhance portrait, studio lighting, and solid background using open-weight
-    Qwen-Image-Edit (fal-ai/qwen-image-edit-2511) with strict identity preservation.
+    Qwen-Image-Edit (fal-ai/qwen-image-edit-2511) with strict identity preservation
+    and unretouched DSLR camera realism.
     """
     import io
     import requests
@@ -84,11 +99,17 @@ def _studio_enhance_qwen(
         else "pristine flat solid clean studio white background RGB(255, 255, 255) with zero gradients"
     )
     prompt = (
-        "Replace any scanned photo frame, paper borders, haze, dust, noise, and original backdrop with a clean high-resolution digital studio passport photograph of this exact person. "
-        "Strictly maintain the exact same person, exact age, facial structure, natural skin tone, eye shape, and eye color. "
-        "Faithfully preserve all existing clothing, headwear, jewelry, or piercings exactly as in the photo without adding or removing any features. "
-        f"Clean even professional studio lighting, sharp clear details, {bg_desc}, "
-        "perfectly centered, neutral expression."
+        "An authentic unretouched real DSLR passport photograph of this exact person, captured on an 85mm camera lens. "
+        "Natural unedited skin micro-texture, subtle natural pores, fine hair detail, and authentic woven fabric texture. "
+        f"Remove any scanned photo frame, paper borders, creases, dust, and faded haze, and replace the backdrop with a {bg_desc}. "
+        "Strictly maintain the exact same person, exact age, natural facial asymmetry, skin tone, eye shape, and eye color, "
+        "faithfully preserving all existing clothing, headwear, or jewelry as in the photo without adding or removing anything. "
+        "Even natural softbox studio lighting, neutral expression."
+    )
+    negative_prompt = (
+        "airbrushed, smooth plastic skin, porcelain skin, beauty filter, retouched skin, wax face, "
+        "CGI, 3d render, digital painting, overly smooth, doll-like, fake makeup, altered age, "
+        "altered identity, blurred texture, painterly clothes, scanner border, vignette"
     )
 
     endpoints = [
@@ -96,15 +117,17 @@ def _studio_enhance_qwen(
             "fal-ai/qwen-image-edit-2511",
             {
                 "prompt": prompt,
+                "negative_prompt": negative_prompt,
                 "image_urls": [image_url],
-                "num_inference_steps": 28,
-                "guidance_scale": 5.2,
+                "num_inference_steps": 30,
+                "guidance_scale": 4.4,
             },
         ),
         (
             "fal-ai/qwen-image-edit-2509",
             {
                 "prompt": prompt,
+                "negative_prompt": negative_prompt,
                 "image_urls": [image_url],
             },
         ),
@@ -126,7 +149,8 @@ def _studio_enhance_qwen(
             if images and images[0].get("url"):
                 resp = requests.get(images[0]["url"], timeout=45)
                 resp.raise_for_status()
-                return Image.open(io.BytesIO(resp.content)).convert("RGB")
+                enhanced = Image.open(io.BytesIO(resp.content)).convert("RGB")
+                return _apply_camera_realism(enhanced, sigma=1.5)
         except Exception as err:
             print(f"[orchestrator] Warning: {endpoint} failed ({err}), trying fallback...")
             last_err = err
