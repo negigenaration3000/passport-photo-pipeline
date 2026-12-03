@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 import math
 from typing import Any
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 from config import settings
 
@@ -40,9 +40,14 @@ STAMP_PER_ROW = (USABLE_W + GAP_PX) // (STAMP_W + GAP_PX)        # 9 cols
 PASSPORT_ROW_H = PASSPORT_H + GAP_PX  # 555 px
 STAMP_ROW_H = STAMP_H + GAP_PX        # 319 px
 
-CUT_LINE_COLOR = (180, 180, 180)
-MASTER_CUT_COLOR = (120, 120, 120)
-CUT_LINE_WIDTH = 1
+CUT_LINE_COLOR = (130, 130, 130)
+MASTER_CUT_COLOR = (110, 110, 110)
+CUT_LINE_WIDTH = 4
+STAMP_BORDER_WIDTH = 3
+
+# Per-photo defined white mat + outer cut frame (inside cell dimensions so A4 math stays exact)
+PASSPORT_INNER_BORDER_PX = 20  # 20px white mat + 4px frame = 24px (2.03mm) per side
+STAMP_INNER_BORDER_PX = 10     # 10px white mat + 3px frame = 13px (1.10mm) per side
 
 
 @dataclass(frozen=True)
@@ -360,11 +365,36 @@ def can_add_batch(
     return False, msg, current_cap
 
 
-def _draw_cell_cut_box(draw: ImageDraw.ImageDraw, x: int, y: int, w: int, h: int) -> None:
-    half = GAP_PX // 2
-    x0, y0 = x - half, y - half
-    x1, y1 = x + w + half, y + h + half
-    draw.rectangle([x0, y0, x1, y1], outline=CUT_LINE_COLOR, width=CUT_LINE_WIDTH)
+def _make_bordered_tile(
+    photo: Image.Image,
+    cell_w: int,
+    cell_h: int,
+    inner_white_px: int,
+    outline_w: int,
+    draw_outline: bool = True,
+) -> Image.Image:
+    """Create a framed photo tile with a wide crisp white mat and defined outer border."""
+    tile = Image.new("RGB", (cell_w, cell_h), (255, 255, 255))
+    inset = inner_white_px + (outline_w if draw_outline else 0)
+    inner_w = max(1, cell_w - 2 * inset)
+    inner_h = max(1, cell_h - 2 * inset)
+
+    fitted = ImageOps.fit(
+        photo.convert("RGB"),
+        (inner_w, inner_h),
+        method=Image.Resampling.LANCZOS,
+        centering=(0.5, 0.5),
+    )
+    tile.paste(fitted, (inset, inset))
+
+    if draw_outline and outline_w > 0:
+        tile_draw = ImageDraw.Draw(tile)
+        tile_draw.rectangle(
+            [0, 0, cell_w - 1, cell_h - 1],
+            outline=CUT_LINE_COLOR,
+            width=outline_w,
+        )
+    return tile
 
 
 def render_a4_sheet(
@@ -373,7 +403,7 @@ def render_a4_sheet(
 ) -> Image.Image:
     """
     Render all batched passport and stamp photos onto a 2480x3507 A4 canvas @ 300 DPI
-    using the DP guillotine layout with 90-degree rotated shelves and cutting guidelines.
+    using the DP guillotine layout with 90-degree rotated shelves and defined borders.
     """
     sheet = Image.new("RGB", (A4_W_PX, A4_H_PX), (255, 255, 255))
     draw = ImageDraw.Draw(sheet)
@@ -389,14 +419,28 @@ def render_a4_sheet(
         st_count = int(b.get("stamp_count", 0))
 
         if pp_img and pp_count > 0:
-            resized_pp = pp_img.resize((PASSPORT_W, PASSPORT_H), Image.Resampling.LANCZOS)
+            tiled_pp = _make_bordered_tile(
+                pp_img,
+                PASSPORT_W,
+                PASSPORT_H,
+                PASSPORT_INNER_BORDER_PX,
+                CUT_LINE_WIDTH,
+                draw_outline=draw_cut_lines,
+            )
             for _ in range(pp_count):
-                passport_items.append(resized_pp)
+                passport_items.append(tiled_pp)
 
         if st_img and st_count > 0:
-            resized_st = st_img.resize((STAMP_W, STAMP_H), Image.Resampling.LANCZOS)
+            tiled_st = _make_bordered_tile(
+                st_img,
+                STAMP_W,
+                STAMP_H,
+                STAMP_INNER_BORDER_PX,
+                STAMP_BORDER_WIDTH,
+                draw_outline=draw_cut_lines,
+            )
             for _ in range(st_count):
-                stamp_items.append(resized_st)
+                stamp_items.append(tiled_st)
 
     fits, _, plan = solve_optimal_layout(len(passport_items), len(stamp_items))
     if not fits or not plan:
@@ -442,8 +486,6 @@ def render_a4_sheet(
             x = base_x + pp_placed * (pp_cell_w + GAP_PX)
             y = current_y
             sheet.paste(photo, (x, y))
-            if draw_cut_lines:
-                _draw_cell_cut_box(draw, x, y, pp_cell_w, pp_cell_h)
             pp_placed += 1
             pp_idx += 1
 
@@ -463,7 +505,7 @@ def render_a4_sheet(
                 draw.line(
                     [(div_x, current_y - GAP_PX // 2), (div_x, current_y + band.height_px + GAP_PX // 2)],
                     fill=MASTER_CUT_COLOR,
-                    width=CUT_LINE_WIDTH,
+                    width=2,
                 )
 
             st_placed = 0
@@ -477,8 +519,6 @@ def render_a4_sheet(
                     x = st_start_x + c * (st_cell_w + GAP_PX)
                     y = current_y + r * (st_cell_h + GAP_PX)
                     sheet.paste(photo, (x, y))
-                    if draw_cut_lines:
-                        _draw_cell_cut_box(draw, x, y, st_cell_w, st_cell_h)
                     st_placed += 1
                     st_idx += 1
 

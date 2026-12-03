@@ -83,10 +83,13 @@ class TestSheetPacker(unittest.TestCase):
         # with bottom cut line at y = 72 + 429 + 72 = 573 (72px top & bottom margins!).
         pp = Image.new("RGB", (PASSPORT_W, PASSPORT_H), (0, 100, 255))
         sheet = render_a4_sheet([{"passport_image": pp, "stamp_image": None, "passport_count": 4, "stamp_count": 0}], draw_cut_lines=True)
-        # Left edge (x=71 white, x=72 photo), Right edge (x=2407 photo, x=2408 white)
+        # Left edge (x=71 white, x=72 outer 4px gray frame, x=80 20px white mat, x=96 blue photo)
         self.assertEqual(sheet.getpixel((71, 200)), (255, 255, 255))
-        self.assertNotEqual(sheet.getpixel((72, 200)), (255, 255, 255))
-        self.assertNotEqual(sheet.getpixel((2407, 200)), (255, 255, 255))
+        self.assertEqual(sheet.getpixel((72, 200)), (130, 130, 130))
+        self.assertEqual(sheet.getpixel((85, 200)), (255, 255, 255))
+        self.assertEqual(sheet.getpixel((100, 200)), (0, 100, 255))
+        # Right edge (x=2407 outer frame, x=2408 white)
+        self.assertEqual(sheet.getpixel((2407, 200)), (130, 130, 130))
         self.assertEqual(sheet.getpixel((2408, 200)), (255, 255, 255))
         # Cut line at y = 72 + 429 + 72 = 573
         self.assertLess(sheet.getpixel((100, 573))[0], 200)
