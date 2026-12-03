@@ -35,7 +35,7 @@ class TestSheetPacker(unittest.TestCase):
     def test_dimensions_and_healthy_border(self):
         self.assertEqual((PASSPORT_W, PASSPORT_H), (429, 572))  # 1.43x1.91 in @ 300 DPI
         self.assertEqual((STAMP_W, STAMP_H), (207, 276))        # 0.69x0.92 in @ 300 DPI
-        self.assertEqual(MARGIN_PX, 72)                         # 6.10mm equal 4-side border
+        self.assertEqual(MARGIN_PX, 87)                         # 7.37mm equal 4-side border
 
     def test_calculate_capacity_empty(self):
         cap = calculate_capacity([])
@@ -45,7 +45,7 @@ class TestSheetPacker(unittest.TestCase):
         self.assertEqual(cap["used_height_px"], 0)
         self.assertEqual(cap["remaining_pp_slots"], MAX_PASSPORT_ONLY)
         self.assertEqual(cap["remaining_st_slots"], MAX_STAMP_ONLY)
-        self.assertEqual(MAX_PASSPORT_ONLY, 29)
+        self.assertEqual(MAX_PASSPORT_ONLY, 30)
         self.assertEqual(MAX_STAMP_ONLY, 120)
         self.assertEqual(cap["occupancy_pct"], 0.0)
 
@@ -72,27 +72,27 @@ class TestSheetPacker(unittest.TestCase):
         self.assertTrue(all(b.pp_rotated for b in plan))
 
     def test_mixed_4_pp_and_4_stamp_share_single_row(self):
-        # 4 PP upright (572px high) + 4 ST upright (2x2 = 276+16+276 = 568px <= 572px) fit on ONE shelf!
+        # 4 PP upright (572px high) + 4 ST upright (2x2 = 276+6+276 = 558px <= 572px) fit on ONE shelf!
         cap = calculate_capacity([{"passport_count": 4, "stamp_count": 4}])
         self.assertTrue(cap["fits"])
         self.assertEqual(cap["used_height_px"], PASSPORT_H)
-        self.assertGreaterEqual(cap["saved_height_mm"], 24.0)
+        self.assertGreaterEqual(cap["saved_height_mm"], 23.5)
 
     def test_equal_4_side_margins_on_4_pp_strip(self):
-        # 4 rotated Passports (2336px wide) must sit symmetrically at x=72..2408 (72px L & R)
-        # with bottom cut line at y = 72 + 429 + 72 = 573 (72px top & bottom margins!).
+        # 4 rotated Passports (2306px wide) must sit symmetrically at x=87..2393 (87px L & R)
+        # with bottom cut line at y = 87 + 429 + 87 = 603 (87px top & bottom margins!).
         pp = Image.new("RGB", (PASSPORT_W, PASSPORT_H), (0, 100, 255))
         sheet = render_a4_sheet([{"passport_image": pp, "stamp_image": None, "passport_count": 4, "stamp_count": 0}], draw_cut_lines=True)
-        # Left edge (x=71 white, x=72 outer 4px gray frame, x=80 20px white mat, x=96 blue photo)
-        self.assertEqual(sheet.getpixel((71, 200)), (255, 255, 255))
-        self.assertEqual(sheet.getpixel((72, 200)), (130, 130, 130))
-        self.assertEqual(sheet.getpixel((85, 200)), (255, 255, 255))
-        self.assertEqual(sheet.getpixel((100, 200)), (0, 100, 255))
-        # Right edge (x=2407 outer frame, x=2408 white)
-        self.assertEqual(sheet.getpixel((2407, 200)), (130, 130, 130))
-        self.assertEqual(sheet.getpixel((2408, 200)), (255, 255, 255))
-        # Cut line at y = 72 + 429 + 72 = 573
-        self.assertLess(sheet.getpixel((100, 573))[0], 200)
+        # Left edge (x=86 white, x=87 outer 9px gray frame, x=105 24px white mat, x=125 blue photo)
+        self.assertEqual(sheet.getpixel((86, 200)), (255, 255, 255))
+        self.assertEqual(sheet.getpixel((87, 200)), (115, 115, 115))
+        self.assertEqual(sheet.getpixel((105, 200)), (255, 255, 255))
+        self.assertEqual(sheet.getpixel((125, 200)), (0, 100, 255))
+        # Right edge (x=2392 outer frame, x=2393 white)
+        self.assertEqual(sheet.getpixel((2392, 200)), (115, 115, 115))
+        self.assertEqual(sheet.getpixel((2393, 200)), (255, 255, 255))
+        # Cut line at y = 87 + 429 + 87 = 603
+        self.assertLess(sheet.getpixel((100, 603))[0], 200)
 
     def test_can_add_batch_rejection(self):
         batches = [{"passport_count": MAX_PASSPORT_ONLY, "stamp_count": 0}]

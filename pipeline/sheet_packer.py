@@ -20,34 +20,34 @@ DPI = getattr(settings, "DPI", 300)
 A4_W_PX = int(210 * DPI / 25.4)  # 2480 px
 A4_H_PX = int(297 * DPI / 25.4)  # 3507 px
 
-MARGIN_PX = 72  # 6.10mm healthy & equal border on all 4 sides (4*572 + 3*16 + 2*72 = 2480!)
-GAP_PX = 16     # 1.35mm clean guillotine cut gap
+MARGIN_PX = 87  # 7.37mm healthy & equal border on all 4 sides (4*572 + 3*6 + 2*87 = 2480!)
+GAP_PX = 6      # 0.51mm tight separation between bold framed cards
 
-USABLE_W = A4_W_PX - 2 * MARGIN_PX  # 2336 px
-USABLE_H = A4_H_PX - 2 * MARGIN_PX  # 3363 px
+USABLE_W = A4_W_PX - 2 * MARGIN_PX  # 2306 px
+USABLE_H = A4_H_PX - 2 * MARGIN_PX  # 3333 px
 
-# Target Photo Dimensions at 300 DPI (3:4 ratio tuned for equal 6.1mm 4-side A4 margins)
+# Target Photo Dimensions at 300 DPI (3:4 ratio tuned for equal 7.37mm 4-side A4 margins)
 PASSPORT_W = getattr(settings, "PASSPORT_W_PX", 429)  # 429 px (1.43 in / 36.3mm)
 PASSPORT_H = getattr(settings, "PASSPORT_H_PX", 572)  # 572 px (1.91 in / 48.4mm)
 
 STAMP_W = 207     # 207 px (0.69 in / 17.5mm)
-STAMP_H = 276     # 276 px (0.92 in / 23.4mm) -> 2*276 + 16 = 568 <= 572 px!
+STAMP_H = 276     # 276 px (0.92 in / 23.4mm) -> 2*276 + 6 = 558 <= 572 px!
 
 # Standard upright row geometry (used for baseline comparison)
 PASSPORT_PER_ROW = (USABLE_W + GAP_PX) // (PASSPORT_W + GAP_PX)  # 5 cols
-STAMP_PER_ROW = (USABLE_W + GAP_PX) // (STAMP_W + GAP_PX)        # 9 cols
+STAMP_PER_ROW = (USABLE_W + GAP_PX) // (STAMP_W + GAP_PX)        # 10 cols
 
-PASSPORT_ROW_H = PASSPORT_H + GAP_PX  # 555 px
-STAMP_ROW_H = STAMP_H + GAP_PX        # 319 px
+PASSPORT_ROW_H = PASSPORT_H + GAP_PX  # 578 px
+STAMP_ROW_H = STAMP_H + GAP_PX        # 282 px
 
-CUT_LINE_COLOR = (130, 130, 130)
-MASTER_CUT_COLOR = (110, 110, 110)
-CUT_LINE_WIDTH = 4
-STAMP_BORDER_WIDTH = 3
+CUT_LINE_COLOR = (115, 115, 115)
+MASTER_CUT_COLOR = (105, 105, 105)
+CUT_LINE_WIDTH = 9
+STAMP_BORDER_WIDTH = 6
 
-# Per-photo defined white mat + outer cut frame (inside cell dimensions so A4 math stays exact)
-PASSPORT_INNER_BORDER_PX = 20  # 20px white mat + 4px frame = 24px (2.03mm) per side
-STAMP_INNER_BORDER_PX = 10     # 10px white mat + 3px frame = 13px (1.10mm) per side
+# Per-photo big white mat + bold outer cut frame (inside cell dimensions so A4 math stays exact)
+PASSPORT_INNER_BORDER_PX = 24  # 24px white mat + 9px frame = 33px (2.79mm) defined border per side
+STAMP_INNER_BORDER_PX = 12     # 12px white mat + 6px frame = 18px (1.52mm) defined border per side
 
 
 @dataclass(frozen=True)
