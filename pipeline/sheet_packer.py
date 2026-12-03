@@ -20,34 +20,34 @@ DPI = getattr(settings, "DPI", 300)
 A4_W_PX = int(210 * DPI / 25.4)  # 2480 px
 A4_H_PX = int(297 * DPI / 25.4)  # 3507 px
 
-MARGIN_PX = 87  # 7.37mm healthy & equal border on all 4 sides (4*572 + 3*6 + 2*87 = 2480!)
-GAP_PX = 6      # 0.51mm tight separation between bold framed cards
+MARGIN_PX = 80  # 6.78mm healthy & equal border on all 4 sides (4*580 + 2*80 = 2480!)
+GAP_PX = 0      # 0px gap: touching cards form one clean shared cut border bar
 
-USABLE_W = A4_W_PX - 2 * MARGIN_PX  # 2306 px
-USABLE_H = A4_H_PX - 2 * MARGIN_PX  # 3333 px
+USABLE_W = A4_W_PX - 2 * MARGIN_PX  # 2320 px
+USABLE_H = A4_H_PX - 2 * MARGIN_PX  # 3347 px
 
-# Target Photo Dimensions at 300 DPI (3:4 ratio tuned for equal 7.37mm 4-side A4 margins)
-PASSPORT_W = getattr(settings, "PASSPORT_W_PX", 429)  # 429 px (1.43 in / 36.3mm)
-PASSPORT_H = getattr(settings, "PASSPORT_H_PX", 572)  # 572 px (1.91 in / 48.4mm)
+# Target Photo Dimensions at 300 DPI (3:4 ratio tuned for zero-gap & 6.78mm equal 4-side A4 margins)
+PASSPORT_W = getattr(settings, "PASSPORT_W_PX", 435)  # 435 px (1.45 in / 36.8mm)
+PASSPORT_H = getattr(settings, "PASSPORT_H_PX", 580)  # 580 px (1.93 in / 49.1mm)
 
-STAMP_W = 207     # 207 px (0.69 in / 17.5mm)
-STAMP_H = 276     # 276 px (0.92 in / 23.4mm) -> 2*276 + 6 = 558 <= 572 px!
+STAMP_W = 217     # 217 px (0.72 in / 18.4mm)
+STAMP_H = 290     # 290 px (0.97 in / 24.6mm) -> 2*290 = 580 px & 8*290 = 2320 px exact!
 
 # Standard upright row geometry (used for baseline comparison)
 PASSPORT_PER_ROW = (USABLE_W + GAP_PX) // (PASSPORT_W + GAP_PX)  # 5 cols
 STAMP_PER_ROW = (USABLE_W + GAP_PX) // (STAMP_W + GAP_PX)        # 10 cols
 
-PASSPORT_ROW_H = PASSPORT_H + GAP_PX  # 578 px
-STAMP_ROW_H = STAMP_H + GAP_PX        # 282 px
+PASSPORT_ROW_H = PASSPORT_H + GAP_PX  # 580 px
+STAMP_ROW_H = STAMP_H + GAP_PX        # 290 px
 
 CUT_LINE_COLOR = (115, 115, 115)
 MASTER_CUT_COLOR = (105, 105, 105)
-CUT_LINE_WIDTH = 9
-STAMP_BORDER_WIDTH = 6
+CUT_LINE_WIDTH = 5       # 5px edge per tile -> 10px (0.85mm) shared cut bar between touching cards
+STAMP_BORDER_WIDTH = 4   # 4px edge per stamp -> 8px (0.68mm) shared cut bar between touching cards
 
-# Per-photo big white mat + bold outer cut frame (inside cell dimensions so A4 math stays exact)
-PASSPORT_INNER_BORDER_PX = 24  # 24px white mat + 9px frame = 33px (2.79mm) defined border per side
-STAMP_INNER_BORDER_PX = 12     # 12px white mat + 6px frame = 18px (1.52mm) defined border per side
+# Per-photo big white mat inside each framed card
+PASSPORT_INNER_BORDER_PX = 25  # 25px white mat + 5px frame = 30px (2.54mm) defined border per side
+STAMP_INNER_BORDER_PX = 12     # 12px white mat + 4px frame = 16px (1.35mm) defined border per side
 
 
 @dataclass(frozen=True)
@@ -503,7 +503,7 @@ def render_a4_sheet(
             if draw_cut_lines and pp_placed > 0:
                 div_x = st_start_x - GAP_PX // 2
                 draw.line(
-                    [(div_x, current_y - GAP_PX // 2), (div_x, current_y + band.height_px + GAP_PX // 2)],
+                    [(div_x, current_y), (div_x, current_y + band.height_px - 1)],
                     fill=MASTER_CUT_COLOR,
                     width=2,
                 )

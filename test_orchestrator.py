@@ -86,9 +86,9 @@ class OrchestratorStudioModeTests(unittest.TestCase):
         self.assertTrue(len(progress_events) >= 4)
         self.assertEqual(progress_events[-1][0], 100)
 
-        # Verify output size is exact passport dimensions (1.43x1.91 in @ 300 DPI)
+        # Verify output size is exact passport dimensions (1.45x1.93 in @ 300 DPI)
         with Image.open(self.output_path) as out_img:
-            self.assertEqual(out_img.size, (429, 572))
+            self.assertEqual(out_img.size, (435, 580))
 
     @patch("orchestrator.tile")
     @patch("orchestrator.analyse")

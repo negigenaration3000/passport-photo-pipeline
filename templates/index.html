@@ -1218,12 +1218,12 @@
               <!-- Passport Count -->
               <div class="counter-card">
                 <div>
-                  <div class="counter-label">Passport (1.43×1.91 in)</div>
-                  <div class="counter-hint">36.3 × 48.4 mm (6.1mm equal border)</div>
+                  <div class="counter-label">Passport (1.45×1.93 in)</div>
+                  <div class="counter-hint">36.8 × 49.1 mm (6.8mm equal border)</div>
                 </div>
                 <div class="stepper">
                   <button type="button" class="stepper-btn" onclick="stepCount('passportCount', -1)">−</button>
-                  <input type="number" id="passportCount" class="stepper-input" value="4" min="0" max="29">
+                  <input type="number" id="passportCount" class="stepper-input" value="4" min="0" max="30">
                   <button type="button" class="stepper-btn" onclick="stepCount('passportCount', 1)">+</button>
                 </div>
               </div>
@@ -1231,8 +1231,8 @@
               <!-- Stamp Count -->
               <div class="counter-card">
                 <div>
-                  <div class="counter-label">Stamp (0.69×0.92 in)</div>
-                  <div class="counter-hint">17.5 × 23.4 mm miniature</div>
+                  <div class="counter-label">Stamp (0.72×0.97 in)</div>
+                  <div class="counter-hint">18.4 × 24.6 mm miniature</div>
                 </div>
                 <div class="stepper">
                   <button type="button" class="stepper-btn" onclick="stepCount('stampCount', -1)">−</button>
@@ -1765,8 +1765,8 @@
       hideNotifications();
 
       const label = prompt('Customer Name / Label:', `Person ${personCounter}`) || `Person ${personCounter}`;
-      const ppStr = prompt('Number of Passport copies (1.43x1.91 in):', '4');
-      const stStr = prompt('Number of Stamp copies (0.69x0.92 in):', '0');
+      const ppStr = prompt('Number of Passport copies (1.45x1.93 in):', '4');
+      const stStr = prompt('Number of Stamp copies (0.72x0.97 in):', '0');
 
       const ppCount = parseInt(ppStr || '0', 10);
       const stCount = parseInt(stStr || '0', 10);
